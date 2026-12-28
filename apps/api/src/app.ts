@@ -7,6 +7,7 @@ import { authMiddleware, correlationMiddleware } from './core/auth/auth.js';
 import { AppError } from './core/errors/app-error.js';
 import { createContainer, type AppContainer } from './container.js';
 import { createApiRouter } from './routes/api-router.js';
+import { createAuthRouter } from './routes/auth-router.js';
 
 export function createApp(existingContainer?: AppContainer) {
   const container = existingContainer ?? createContainer();
@@ -25,6 +26,9 @@ export function createApp(existingContainer?: AppContainer) {
   app.get('/healthz', (_req, res) => {
     res.json({ ok: true, service: 'catering-erp-api' });
   });
+
+  // Public Auth routes (login / register) & token-verified /me
+  app.use('/api/v1/auth', createAuthRouter(container));
 
   // Protected API v1
   app.use('/api/v1', authMiddleware, createApiRouter(container));

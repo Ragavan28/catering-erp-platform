@@ -1,18 +1,82 @@
 import { useState } from 'react';
-import { CheckCircle2, LayoutGrid, List, AlertTriangle, ShoppingCart, ChefHat, Users, Receipt, BookOpen } from 'lucide-react';
+import type { MealType } from '@catering-erp/contracts';
+import {
+  CheckCircle2,
+  LayoutGrid,
+  List,
+  AlertTriangle,
+  ShoppingCart,
+  ChefHat,
+  Users,
+  Receipt,
+  Plus,
+  ArrowUpCircle,
+  ArrowDownCircle,
+  PackageCheck,
+} from 'lucide-react';
 import { useErp } from '@/data/erp-context';
-import { Badge, Button, Card, CardContent, CardHeader, CardTitle, Input, PageHeader } from '@/components/ui/primitives';
+import { Badge, Button, Card, CardContent, CardHeader, CardTitle, Input, PageHeader, Select } from '@/components/ui/primitives';
 import { SmartMediaImage } from '@/components/media/SmartMediaImage';
 import { formatINR } from '@/lib/utils';
 
 export function MealPlanningPage() {
-  const { companies, mealCounts, approveMealCount } = useErp();
+  const { companies, mealCounts, addMealCount, approveMealCount } = useErp();
+  const [showAdd, setShowAdd] = useState(false);
+  const [companyId, setCompanyId] = useState(companies[0]?.id ?? 'cmp-abc');
+  const [mealType, setMealType] = useState<MealType>('LUNCH');
+  const [serviceDate, setServiceDate] = useState('2026-12-29');
+  const [planned, setPlanned] = useState('500');
+  const [actual, setActual] = useState('560');
+  const [contract, setContract] = useState('520');
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    addMealCount({
+      companyId,
+      mealType,
+      serviceDate,
+      plannedCount: Number(planned) || 0,
+      actualCount: Number(actual) || 0,
+      contractCount: Number(contract) || 0,
+    });
+    setShowAdd(false);
+  };
+
   return (
     <div>
       <PageHeader
         title="Meal Count & Daily Planning"
-        description="Approving meal counts publishes MealCountApproved.v1 → calculates recipe demand → checks stock → auto-drafts shortage PRs."
+        description="Submit shift headcounts. Overage counts trigger manager approval; approving spawns Kitchen Production Plans and checks linked recipe stock shortages."
+        actions={
+          <Button variant="success" onClick={() => setShowAdd((s) => !s)}>
+            <Plus className="h-4 w-4" /> Submit Meal Count
+          </Button>
+        }
       />
+
+      {showAdd && (
+        <Card className="mb-5">
+          <CardContent className="p-5">
+            <form onSubmit={handleSubmit} className="grid grid-cols-1 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+              <Select value={companyId} onChange={(e) => setCompanyId(e.target.value)}>
+                {companies.map((c) => <option key={c.id} value={c.id}>{c.code} — {c.name}</option>)}
+              </Select>
+              <Select value={mealType} onChange={(e) => setMealType(e.target.value as MealType)}>
+                {(['BREAKFAST', 'LUNCH', 'DINNER', 'SNACKS'] as MealType[]).map((t) => <option key={t} value={t}>{t}</option>)}
+              </Select>
+              <Input type="date" value={serviceDate} onChange={(e) => setServiceDate(e.target.value)} />
+              <Input type="number" value={contract} onChange={(e) => setContract(e.target.value)} placeholder="Contract" />
+              <Input type="number" value={planned} onChange={(e) => setPlanned(e.target.value)} placeholder="Planned" />
+              <Input type="number" value={actual} onChange={(e) => setActual(e.target.value)} placeholder="Actual" />
+              <div className="flex gap-2 sm:col-span-3 lg:col-span-6">
+                <Button type="submit" size="sm" variant="success">Save Meal Count</Button>
+                <Button type="button" size="sm" variant="outline" onClick={() => setShowAdd(false)}>Cancel</Button>
+              </div>
+            </form>
+          </CardContent>
+        </Card>
+      )}
+
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
         {mealCounts.map((mc) => {
           const cmp = companies.find((c) => c.id === mc.companyId);
@@ -34,7 +98,7 @@ export function MealPlanningPage() {
                 </div>
                 {overage && (
                   <p className="flex items-center gap-1.5 text-[11px] font-medium text-brand-orange">
-                    <AlertTriangle className="h-3.5 w-3.5" /> Exceeds contract baseline — rule requires approval
+                    <AlertTriangle className="h-3.5 w-3.5" /> Exceeds contract baseline — approval required
                   </p>
                 )}
                 {mc.status !== 'APPROVED' && (
@@ -51,93 +115,100 @@ export function MealPlanningPage() {
   );
 }
 
-export function RecipesPage() {
-  const [servings, setServings] = useState(500);
-  const scale = servings / 100;
-  const ingredients = [
-    { name: 'Sona Masoori Rice', qty100: 14, unit: 'kg', buffer: 5 },
-    { name: 'Fresh Chicken (Curry Cut)', qty100: 18, unit: 'kg', buffer: 8 },
-    { name: 'Red Onion', qty100: 9, unit: 'kg', buffer: 5 },
-    { name: 'Farm Fresh Tomato', qty100: 7, unit: 'kg', buffer: 5 },
-    { name: 'Refined Sunflower Oil', qty100: 4, unit: 'L', buffer: 3 },
-  ];
-
-  return (
-    <div>
-      <PageHeader
-        title="Recipes & Ingredient Scaling"
-        description="Dynamic BOM calculations with wastage buffers feeding Inventory availability and Kitchen batch sheets."
-      />
-      <Card>
-        <CardHeader className="flex-row flex-wrap items-center justify-between gap-3">
-          <CardTitle className="flex items-center gap-2"><BookOpen className="h-4 w-4 text-navy" /> Chicken Dum Biryani (Yield Scaled)</CardTitle>
-          <div className="flex items-center gap-2 text-xs">
-            <span className="font-medium text-slate-500">Servings:</span>
-            <Input type="number" value={servings} onChange={(e) => setServings(Math.max(50, Number(e.target.value) || 100))} className="w-28" />
-          </div>
-        </CardHeader>
-        <CardContent>
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-slate-200 text-xs uppercase text-slate-500 dark:border-slate-800">
-                <tr><th className="py-2.5">Ingredient</th><th>Base (100 serv)</th><th>Buffer %</th><th className="text-right">Scaled Requirement</th></tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                {ingredients.map((i) => {
-                  const req = (i.qty100 * scale * (1 + i.buffer / 100)).toFixed(2);
-                  return (
-                    <tr key={i.name}>
-                      <td className="py-3 font-medium">{i.name}</td>
-                      <td>{i.qty100} {i.unit}</td>
-                      <td><Badge variant="neutral">+{i.buffer}%</Badge></td>
-                      <td className="text-right font-bold text-navy dark:text-sky-300">{req} {i.unit}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </CardContent>
-      </Card>
-    </div>
-  );
-}
-
 export function KitchenPage() {
-  const { mealCounts, companies } = useErp();
-  const approved = mealCounts.filter((m) => m.status === 'APPROVED');
+  const { productionPlans, wastageLogs, companies, foodItems, advanceProductionStatus, logWastage } = useErp();
+  const [showWaste, setShowWaste] = useState(false);
+  const [dishName, setDishName] = useState(foodItems[0]?.name ?? 'Chicken Dum Biryani');
+  const [preparedQty, setPreparedQty] = useState('150');
+  const [wastedQty, setWastedQty] = useState('7.5');
+  const [unitCost, setUnitCost] = useState('220');
+  const [reason, setReason] = useState('Shift variance');
+
+  const handleLogWastage = (e: React.FormEvent) => {
+    e.preventDefault();
+    logWastage({
+      serviceDate: new Date().toISOString().slice(0, 10),
+      foodItemName: dishName,
+      preparedQty: Number(preparedQty) || 100,
+      wastedQty: Number(wastedQty) || 0,
+      unitCostPerKg: Number(unitCost) || 150,
+      reason,
+    });
+    setShowWaste(false);
+  };
+
   return (
     <div>
       <PageHeader
         title="Kitchen Production & Wastage"
-        description="Approved meal batches automatically populate kitchen production plans with wastage threshold monitoring (4% alert rule)."
+        description="Track live batch execution from PLANNED → IN_PROGRESS → COMPLETED and monitor food wastage against the 4% alert threshold."
+        actions={
+          <Button variant="warning" size="sm" onClick={() => setShowWaste((s) => !s)}>
+            <Plus className="h-4 w-4" /> Log Food Wastage
+          </Button>
+        }
       />
+
+      {showWaste && (
+        <Card className="mb-5">
+          <CardContent className="p-4">
+            <form onSubmit={handleLogWastage} className="grid grid-cols-1 gap-3 sm:grid-cols-5">
+              <Select value={dishName} onChange={(e) => setDishName(e.target.value)}>
+                {foodItems.map((f) => <option key={f.id} value={f.name}>{f.name}</option>)}
+              </Select>
+              <Input type="number" step="0.1" value={preparedQty} onChange={(e) => setPreparedQty(e.target.value)} placeholder="Prepared (kg)" />
+              <Input type="number" step="0.1" value={wastedQty} onChange={(e) => setWastedQty(e.target.value)} placeholder="Wasted (kg)" />
+              <Input type="number" value={unitCost} onChange={(e) => setUnitCost(e.target.value)} placeholder="Cost/kg (₹)" />
+              <Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Reason" />
+              <div className="flex gap-2 sm:col-span-5">
+                <Button type="submit" size="sm" variant="warning">Save Wastage Log</Button>
+                <Button type="button" size="sm" variant="outline" onClick={() => setShowWaste(false)}>Cancel</Button>
+              </div>
+            </form>
+          </CardContent>
+        </Card>
+      )}
+
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card>
-          <CardHeader><CardTitle className="flex items-center gap-2"><ChefHat className="h-4 w-4 text-brand-green" /> Active Batch Plans</CardTitle></CardHeader>
+          <CardHeader><CardTitle className="flex items-center gap-2"><ChefHat className="h-4 w-4 text-brand-green" /> Live Kitchen Batch Plans ({productionPlans.length})</CardTitle></CardHeader>
           <CardContent className="space-y-3">
-            {approved.map((m) => (
-              <div key={m.id} className="flex items-center justify-between rounded-xl border border-slate-200 p-3.5 dark:border-slate-700">
+            {productionPlans.map((p) => (
+              <div key={p.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 p-3.5 dark:border-slate-700">
                 <div>
-                  <p className="text-sm font-bold">{companies.find((c) => c.id === m.companyId)?.name} — {m.mealType}</p>
-                  <p className="text-xs text-slate-500">{m.serviceDate} · {m.actualCount} servings</p>
+                  <p className="text-sm font-bold">{companies.find((c) => c.id === p.companyId)?.name ?? p.companyId} — {p.mealType}</p>
+                  <p className="text-xs text-slate-500">{p.serviceDate} · {p.totalServings} servings · {p.dishNames.join(', ')}</p>
                 </div>
-                <Badge variant="success">Ready for Prep</Badge>
+                <div className="flex items-center gap-2">
+                  <Badge variant={p.status === 'COMPLETED' ? 'success' : p.status === 'IN_PROGRESS' ? 'default' : 'warning'}>
+                    {p.status}
+                  </Badge>
+                  {p.status !== 'COMPLETED' && (
+                    <Button size="sm" variant="outline" onClick={() => advanceProductionStatus(p.id)}>
+                      {p.status === 'PLANNED' ? 'Start Prep' : 'Complete'}
+                    </Button>
+                  )}
+                </div>
               </div>
             ))}
           </CardContent>
         </Card>
+
         <Card>
-          <CardHeader><CardTitle className="flex items-center gap-2"><AlertTriangle className="h-4 w-4 text-brand-orange" /> Recent Food Wastage Logs</CardTitle></CardHeader>
+          <CardHeader><CardTitle className="flex items-center gap-2"><AlertTriangle className="h-4 w-4 text-brand-orange" /> Food Wastage Logs ({wastageLogs.length})</CardTitle></CardHeader>
           <CardContent className="space-y-3">
-            <div className="flex items-center justify-between rounded-xl bg-orange-50/70 p-3.5 dark:bg-orange-950/30">
-              <div><p className="text-sm font-semibold">Chicken Dum Biryani</p><p className="text-xs text-slate-500">7.4 kg wasted of 180 kg prepared · ₹5,920</p></div>
-              <Badge variant="warning">4.11% (Alert)</Badge>
-            </div>
-            <div className="flex items-center justify-between rounded-xl bg-emerald-50/70 p-3.5 dark:bg-emerald-950/30">
-              <div><p className="text-sm font-semibold">South Indian Veg Meals</p><p className="text-xs text-slate-500">3.1 kg wasted of 140 kg prepared · ₹1,420</p></div>
-              <Badge variant="success">2.21% (Normal)</Badge>
-            </div>
+            {wastageLogs.map((w) => {
+              const high = w.wastagePercent > 4;
+              return (
+                <div key={w.id} className={`flex items-center justify-between rounded-xl p-3.5 ${high ? 'bg-orange-50/70 dark:bg-orange-950/30' : 'bg-emerald-50/70 dark:bg-emerald-950/30'}`}>
+                  <div>
+                    <p className="text-sm font-semibold">{w.foodItemName}</p>
+                    <p className="text-xs text-slate-500">{w.wastedQty} kg of {w.preparedQty} kg · {formatINR(w.estimatedCost)} · {w.reason}</p>
+                  </div>
+                  <Badge variant={high ? 'warning' : 'success'}>{w.wastagePercent}% {high ? '(Alert)' : '(OK)'}</Badge>
+                </div>
+              );
+            })}
           </CardContent>
         </Card>
       </div>
@@ -146,20 +217,70 @@ export function KitchenPage() {
 }
 
 export function InventoryPage() {
-  const { inventory } = useErp();
+  const { inventory, addInventoryItem, adjustInventoryStock } = useErp();
   const [view, setView] = useState<'CARDS' | 'TABLE'>('CARDS');
+  const [showAdd, setShowAdd] = useState(false);
+  const [name, setName] = useState('');
+  const [sku, setSku] = useState('');
+  const [category, setCategory] = useState('VEGETABLES');
+  const [unit, setUnit] = useState('kg');
+  const [qty, setQty] = useState('50');
+  const [minQty, setMinQty] = useState('20');
+  const [cost, setCost] = useState('80');
+
+  const handleAdd = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!name.trim() || !sku.trim()) return;
+    addInventoryItem({
+      sku: sku.toUpperCase(),
+      name,
+      category,
+      unit,
+      currentQuantity: Number(qty) || 0,
+      minimumQuantity: Number(minQty) || 10,
+      reorderQuantity: (Number(minQty) || 10) * 2,
+      unitCost: Number(cost) || 0,
+    });
+    setName('');
+    setSku('');
+    setShowAdd(false);
+  };
+
   return (
     <div>
       <PageHeader
         title="Inventory & Stock Monitoring"
-        description="Visual stock cards with category placeholders, minimum reorder alerts, expiry tracking, and idempotent stock movements."
+        description="Add SKUs, adjust Stock In / Stock Out live, monitor minimum reorder alerts, and track expiry dates feeding Recipe costing."
         actions={
-          <div className="flex gap-1.5">
+          <div className="flex flex-wrap gap-1.5">
             <Button size="sm" variant={view === 'CARDS' ? 'default' : 'outline'} onClick={() => setView('CARDS')}><LayoutGrid className="h-3.5 w-3.5" /> Cards</Button>
             <Button size="sm" variant={view === 'TABLE' ? 'default' : 'outline'} onClick={() => setView('TABLE')}><List className="h-3.5 w-3.5" /> Table</Button>
+            <Button size="sm" variant="success" onClick={() => setShowAdd((s) => !s)}><Plus className="h-4 w-4" /> Add Stock Item</Button>
           </div>
         }
       />
+
+      {showAdd && (
+        <Card className="mb-5">
+          <CardContent className="p-4">
+            <form onSubmit={handleAdd} className="grid grid-cols-1 gap-3 sm:grid-cols-4 lg:grid-cols-7">
+              <Input value={sku} onChange={(e) => setSku(e.target.value)} placeholder="SKU (e.g. INV-POT-01)" required />
+              <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Item Name" className="lg:col-span-2" required />
+              <Select value={category} onChange={(e) => setCategory(e.target.value)}>
+                {['GRAINS', 'VEGETABLES', 'MEAT_POULTRY', 'DAIRY', 'OILS', 'SPICES', 'FUEL_LPG', 'PACKAGING'].map((c) => <option key={c}>{c}</option>)}
+              </Select>
+              <Input value={unit} onChange={(e) => setUnit(e.target.value)} placeholder="Unit (kg/L)" />
+              <Input type="number" value={qty} onChange={(e) => setQty(e.target.value)} placeholder="Qty" />
+              <Input type="number" value={cost} onChange={(e) => setCost(e.target.value)} placeholder="Cost/Unit ₹" />
+              <div className="flex items-center gap-2 sm:col-span-4 lg:col-span-7">
+                <Input type="number" value={minQty} onChange={(e) => setMinQty(e.target.value)} placeholder="Min alert qty" className="w-36" />
+                <Button type="submit" size="sm" variant="success">Save SKU</Button>
+                <Button type="button" size="sm" variant="outline" onClick={() => setShowAdd(false)}>Cancel</Button>
+              </div>
+            </form>
+          </CardContent>
+        </Card>
+      )}
 
       {view === 'CARDS' ? (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -167,7 +288,7 @@ export function InventoryPage() {
             const low = item.currentQuantity < item.minimumQuantity;
             return (
               <Card key={item.id} className="overflow-hidden">
-                <SmartMediaImage src={item.imageUrl} alt={item.name} category={item.category} className="h-36 w-full" />
+                <SmartMediaImage src={item.imageUrl} alt={item.name} category={item.category} className="h-32 w-full" />
                 <CardContent className="p-4">
                   <div className="flex items-start justify-between gap-2">
                     <div>
@@ -181,6 +302,14 @@ export function InventoryPage() {
                     <div><p className="text-[10px] text-slate-500">Min</p><p className="font-bold">{item.minimumQuantity} {item.unit}</p></div>
                     <div><p className="text-[10px] text-slate-500">Cost</p><p className="font-bold">₹{item.unitCost}</p></div>
                   </div>
+                  <div className="mt-3 flex items-center justify-between gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
+                    <Button size="sm" variant="outline" className="flex-1" onClick={() => adjustInventoryStock(item.id, 10, 'Manual Stock In')}>
+                      <ArrowUpCircle className="h-3.5 w-3.5 text-brand-green" /> +10 {item.unit}
+                    </Button>
+                    <Button size="sm" variant="outline" className="flex-1" onClick={() => adjustInventoryStock(item.id, -10, 'Kitchen Issue')}>
+                      <ArrowDownCircle className="h-3.5 w-3.5 text-brand-orange" /> -10 {item.unit}
+                    </Button>
+                  </div>
                   {item.expiryDate && <p className="mt-2 text-[11px] text-slate-500">Expiry: {item.expiryDate}</p>}
                 </CardContent>
               </Card>
@@ -191,7 +320,7 @@ export function InventoryPage() {
         <Card>
           <CardContent className="overflow-x-auto p-4">
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-slate-200 text-xs uppercase text-slate-500"><tr><th className="py-2.5">Item</th><th>Category</th><th>Stock</th><th>Min</th><th>Unit Cost</th><th>Expiry</th><th>Status</th></tr></thead>
+              <thead className="border-b border-slate-200 text-xs uppercase text-slate-500"><tr><th className="py-2.5">Item</th><th>Category</th><th>Stock</th><th>Min</th><th>Unit Cost</th><th>Expiry</th><th>Status</th><th className="text-right">Adjust</th></tr></thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                 {inventory.map((i) => {
                   const low = i.currentQuantity < i.minimumQuantity;
@@ -204,6 +333,12 @@ export function InventoryPage() {
                       <td>₹{i.unitCost}</td>
                       <td>{i.expiryDate ?? '—'}</td>
                       <td><Badge variant={low ? 'warning' : 'success'}>{low ? 'Low' : 'OK'}</Badge></td>
+                      <td className="text-right">
+                        <div className="inline-flex gap-1">
+                          <Button size="sm" variant="outline" onClick={() => adjustInventoryStock(i.id, 10, 'Manual Stock In')}>+10</Button>
+                          <Button size="sm" variant="outline" onClick={() => adjustInventoryStock(i.id, -10, 'Kitchen Issue')}>-10</Button>
+                        </div>
+                      </td>
                     </tr>
                   );
                 })}
@@ -217,13 +352,54 @@ export function InventoryPage() {
 }
 
 export function PurchasePage() {
-  const { purchaseRequests, approvePR } = useErp();
+  const { purchaseRequests, inventory, createPurchaseRequest, approvePR, receivePurchaseOrder } = useErp();
+  const [showAdd, setShowAdd] = useState(false);
+  const [itemId, setItemId] = useState(inventory[0]?.id ?? '');
+  const [qty, setQty] = useState('50');
+  const [neededBy, setNeededBy] = useState('2026-12-30');
+
+  const handleCreate = (e: React.FormEvent) => {
+    e.preventDefault();
+    const inv = inventory.find((i) => i.id === itemId);
+    if (!inv) return;
+    createPurchaseRequest({
+      source: 'MANUAL',
+      neededByDate: neededBy,
+      items: [{ inventoryItemId: inv.id, itemName: inv.name, requestedQty: Number(qty) || 10, unit: inv.unit, estimatedUnitPrice: inv.unitCost }],
+    });
+    setShowAdd(false);
+  };
+
   return (
     <div>
       <PageHeader
-        title="Purchase Management & Suppliers"
-        description="Event-driven shortage drafts and AI-prepared purchase requests. Finalizing POs requires authorized approval."
+        title="Purchase Management & GRN"
+        description="Raise manual or recipe-shortage PRs, approve purchase orders, and post Goods Receipt Notes (GRN) directly into Inventory stock."
+        actions={
+          <Button variant="success" onClick={() => setShowAdd((s) => !s)}>
+            <Plus className="h-4 w-4" /> New Purchase Request
+          </Button>
+        }
       />
+
+      {showAdd && (
+        <Card className="mb-5">
+          <CardContent className="p-4">
+            <form onSubmit={handleCreate} className="grid grid-cols-1 gap-3 sm:grid-cols-4">
+              <Select value={itemId} onChange={(e) => setItemId(e.target.value)} className="sm:col-span-2">
+                {inventory.map((i) => <option key={i.id} value={i.id}>{i.name} (Stock: {i.currentQuantity} {i.unit} · ₹{i.unitCost})</option>)}
+              </Select>
+              <Input type="number" value={qty} onChange={(e) => setQty(e.target.value)} placeholder="Qty" />
+              <Input type="date" value={neededBy} onChange={(e) => setNeededBy(e.target.value)} />
+              <div className="flex gap-2 sm:col-span-4">
+                <Button type="submit" size="sm" variant="success">Create Draft PR</Button>
+                <Button type="button" size="sm" variant="outline" onClick={() => setShowAdd(false)}>Cancel</Button>
+              </div>
+            </form>
+          </CardContent>
+        </Card>
+      )}
+
       <div className="space-y-3">
         {purchaseRequests.map((pr) => (
           <Card key={pr.id}>
@@ -236,14 +412,19 @@ export function PurchasePage() {
                   <p className="mt-0.5 text-[11px] text-slate-500">Needed by: {pr.neededByDate}</p>
                 </div>
               </div>
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center gap-2.5">
                 <div className="text-right">
                   <p className="text-xs text-slate-500">Estimated</p>
                   <p className="text-base font-bold">{formatINR(pr.totalEstimatedAmount)}</p>
                 </div>
-                <Badge variant={pr.status === 'APPROVED' ? 'success' : 'warning'}>{pr.status}</Badge>
-                {pr.status !== 'APPROVED' && (
+                <Badge variant={pr.status === 'RECEIVED' ? 'success' : pr.status === 'APPROVED' ? 'default' : 'warning'}>{pr.status}</Badge>
+                {(pr.status === 'DRAFT' || pr.status === 'PENDING_APPROVAL') && (
                   <Button size="sm" variant="success" onClick={() => approvePR(pr.id)}>Approve PR</Button>
+                )}
+                {pr.status === 'APPROVED' && (
+                  <Button size="sm" onClick={() => receivePurchaseOrder(pr.id)}>
+                    <PackageCheck className="h-3.5 w-3.5" /> Receive Goods (GRN)
+                  </Button>
                 )}
               </div>
             </CardContent>
@@ -255,28 +436,67 @@ export function PurchasePage() {
 }
 
 export function EmployeesPage() {
-  const staff = [
-    { name: 'Murugan Selvam', role: 'Executive Head Chef', dept: 'KITCHEN', salary: 58000, attendance: '98%' },
-    { name: 'Anitha Krishnan', role: 'Nutrition & Menu Lead', dept: 'CULINARY', salary: 46000, attendance: '96%' },
-    { name: 'Senthil Nathan', role: 'Site Supervisor (ABC)', dept: 'OPERATIONS', salary: 34000, attendance: '94%' },
-    { name: 'Deepa Sundaram', role: 'Store & Inventory Officer', dept: 'SUPPLY_CHAIN', salary: 32000, attendance: '100%' },
-  ];
+  const { employees, addEmployee } = useErp();
+  const [showAdd, setShowAdd] = useState(false);
+  const [fullName, setFullName] = useState('');
+  const [designation, setDesignation] = useState('Commis Chef');
+  const [department, setDepartment] = useState('KITCHEN');
+  const [salary, setSalary] = useState('28000');
+
+  const handleAdd = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!fullName.trim()) return;
+    addEmployee({
+      employeeCode: `EMP-00${employees.length + 1}`,
+      fullName,
+      designation,
+      department,
+      monthlySalary: Number(salary) || 25000,
+      attendanceRatePct: 100,
+      status: 'ACTIVE',
+    });
+    setFullName('');
+    setShowAdd(false);
+  };
+
   return (
     <div>
-      <PageHeader title="Employees, Attendance & Payroll" description="Staff profiles, shift attendance percentages, and monthly payroll summaries." />
+      <PageHeader
+        title="Employees, Attendance & Payroll"
+        description="Onboard kitchen & site staff, monitor attendance %, and track monthly payroll commitments."
+        actions={<Button variant="success" onClick={() => setShowAdd((s) => !s)}><Plus className="h-4 w-4" /> Add Employee</Button>}
+      />
+      {showAdd && (
+        <Card className="mb-5">
+          <CardContent className="p-4">
+            <form onSubmit={handleAdd} className="grid grid-cols-1 gap-3 sm:grid-cols-4">
+              <Input value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="Full Name" required />
+              <Input value={designation} onChange={(e) => setDesignation(e.target.value)} placeholder="Designation" required />
+              <Select value={department} onChange={(e) => setDepartment(e.target.value)}>
+                {['KITCHEN', 'CULINARY', 'OPERATIONS', 'SUPPLY_CHAIN', 'FINANCE'].map((d) => <option key={d}>{d}</option>)}
+              </Select>
+              <Input type="number" value={salary} onChange={(e) => setSalary(e.target.value)} placeholder="Monthly Salary ₹" />
+              <div className="flex gap-2 sm:col-span-4">
+                <Button type="submit" size="sm" variant="success">Save Staff Member</Button>
+                <Button type="button" size="sm" variant="outline" onClick={() => setShowAdd(false)}>Cancel</Button>
+              </div>
+            </form>
+          </CardContent>
+        </Card>
+      )}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {staff.map((s) => (
-          <Card key={s.name}>
+        {employees.map((s) => (
+          <Card key={s.id}>
             <CardContent className="p-5">
               <div className="flex items-center gap-3">
                 <div className="flex h-11 w-11 items-center justify-center rounded-full bg-navy text-white"><Users className="h-5 w-5" /></div>
-                <div><p className="text-sm font-bold">{s.name}</p><p className="text-xs text-slate-500">{s.role}</p></div>
+                <div><p className="text-sm font-bold">{s.fullName}</p><p className="text-xs text-slate-500">{s.designation}</p></div>
               </div>
-              <div className="mt-4 flex items-center justify-between text-xs border-t border-slate-100 pt-3 dark:border-slate-800">
-                <Badge>{s.dept}</Badge>
-                <span className="font-semibold text-brand-green">Att: {s.attendance}</span>
+              <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3 text-xs dark:border-slate-800">
+                <Badge>{s.department}</Badge>
+                <span className="font-semibold text-brand-green">Att: {s.attendanceRatePct}%</span>
               </div>
-              <p className="mt-2 text-xs text-slate-500">Monthly Salary: <strong className="text-slate-900 dark:text-white">{formatINR(s.salary)}</strong></p>
+              <p className="mt-2 text-xs text-slate-500">Monthly Salary: <strong className="text-slate-900 dark:text-white">{formatINR(s.monthlySalary)}</strong></p>
             </CardContent>
           </Card>
         ))}
@@ -286,25 +506,58 @@ export function EmployeesPage() {
 }
 
 export function ExpensesPage() {
-  const expenses = [
-    { cat: 'FUEL_LPG', desc: 'Refill of 12 commercial 19kg LPG cylinders', amount: 21480, date: '2026-12-27', status: 'APPROVED' },
-    { cat: 'LOGISTICS', desc: 'Insulated hot-case van diesel & maintenance', amount: 18500, date: '2026-12-26', status: 'APPROVED' },
-    { cat: 'PACKAGING', desc: 'Biodegradable meal trays (5,000 units)', amount: 24000, date: '2026-12-25', status: 'SUBMITTED' },
-  ];
+  const { expenses, addExpense, approveExpense } = useErp();
+  const [showAdd, setShowAdd] = useState(false);
+  const [category, setCategory] = useState('FUEL_LPG');
+  const [description, setDescription] = useState('');
+  const [amount, setAmount] = useState('5000');
+
+  const handleAdd = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!description.trim()) return;
+    addExpense({ category, description, amount: Number(amount) || 0, expenseDate: new Date().toISOString().slice(0, 10) });
+    setDescription('');
+    setShowAdd(false);
+  };
+
   return (
     <div>
-      <PageHeader title="Operational Expenses" description="Kitchen overheads, fuel, logistics, and packaging expenses feeding Profit & Loss." />
+      <PageHeader
+        title="Operational Expenses"
+        description="Log kitchen overheads, fuel, logistics, and packaging costs with approval workflow feeding Profit & Loss."
+        actions={<Button variant="success" onClick={() => setShowAdd((s) => !s)}><Plus className="h-4 w-4" /> Log Expense</Button>}
+      />
+      {showAdd && (
+        <Card className="mb-5">
+          <CardContent className="p-4">
+            <form onSubmit={handleAdd} className="grid grid-cols-1 gap-3 sm:grid-cols-4">
+              <Select value={category} onChange={(e) => setCategory(e.target.value)}>
+                {['FUEL_LPG', 'LOGISTICS', 'PACKAGING', 'MAINTENANCE', 'UTILITIES', 'OTHER'].map((c) => <option key={c}>{c}</option>)}
+              </Select>
+              <Input value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Expense description" className="sm:col-span-2" required />
+              <Input type="number" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="Amount ₹" />
+              <div className="flex gap-2 sm:col-span-4">
+                <Button type="submit" size="sm" variant="success">Submit Expense</Button>
+                <Button type="button" size="sm" variant="outline" onClick={() => setShowAdd(false)}>Cancel</Button>
+              </div>
+            </form>
+          </CardContent>
+        </Card>
+      )}
       <div className="space-y-3">
         {expenses.map((e) => (
-          <Card key={e.desc}>
+          <Card key={e.id}>
             <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4">
               <div className="flex items-center gap-3">
                 <div className="rounded-xl bg-orange-50 p-2.5 text-brand-orange"><Receipt className="h-5 w-5" /></div>
-                <div><p className="text-sm font-bold">{e.desc}</p><p className="text-xs text-slate-500">{e.cat} · {e.date}</p></div>
+                <div><p className="text-sm font-bold">{e.description}</p><p className="text-xs text-slate-500">{e.category} · {e.expenseDate}</p></div>
               </div>
               <div className="flex items-center gap-3">
                 <p className="text-base font-bold">{formatINR(e.amount)}</p>
                 <Badge variant={e.status === 'APPROVED' ? 'success' : 'warning'}>{e.status}</Badge>
+                {e.status !== 'APPROVED' && (
+                  <Button size="sm" variant="success" onClick={() => approveExpense(e.id)}>Approve</Button>
+                )}
               </div>
             </CardContent>
           </Card>

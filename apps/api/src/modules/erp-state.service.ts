@@ -80,8 +80,18 @@ export interface RecipeRecord {
   id: string;
   foodItemId: string;
   name: string;
+  version: number;
+  status: 'DRAFT' | 'PUBLISHED';
   yieldServings: number;
+  prepTimeMinutes: number;
+  cookTimeMinutes: number;
+  kitchenStation: string;
+  targetFoodCostPct: number;
+  allergens: string[];
+  chefNotes: string;
+  instructions: string[];
   items: Array<{ inventoryItemId: string; itemName: string; quantityPerYield: number; unit: string; wastageBufferPercent: number }>;
+  updatedAt: string;
 }
 
 export interface InventoryRecord {
@@ -376,8 +386,23 @@ export class ErpStateService {
     {
       id: 'rcp-biryani',
       foodItemId: 'fd-biryani',
-      name: 'Chicken Dum Biryani (100 Servings)',
+      name: 'Chicken Dum Biryani (Corporate Bulk)',
+      version: 2,
+      status: 'PUBLISHED',
       yieldServings: 100,
+      prepTimeMinutes: 45,
+      cookTimeMinutes: 75,
+      kitchenStation: 'BIRYANI_DUM',
+      targetFoodCostPct: 38,
+      allergens: ['Dairy'],
+      chefNotes: 'Use aged basmati/sona masoori rice soaked 30 mins. Seal handi with dough rim for authentic dum aroma.',
+      instructions: [
+        'Marinate curry-cut chicken with curd, ginger-garlic paste, chili powder, turmeric, and garam masala for 40 minutes.',
+        'Slice red onions evenly and fry in sunflower oil until crisp golden brown; drain half for layering garnish.',
+        'Par-boil soaked rice with whole spices to 70% doneness and drain thoroughly.',
+        'Layer spiced chicken masala base, par-boiled rice, fried onions, mint, and coriander in heavy-bottom handi.',
+        'Seal lid and cook on low dum flame for 35 minutes; rest 15 minutes before portioning into insulated hot-boxes.',
+      ],
       items: [
         { inventoryItemId: 'inv-rice', itemName: 'Sona Masoori Rice', quantityPerYield: 14, unit: 'kg', wastageBufferPercent: 5 },
         { inventoryItemId: 'inv-chicken', itemName: 'Fresh Chicken (Curry Cut)', quantityPerYield: 18, unit: 'kg', wastageBufferPercent: 8 },
@@ -385,18 +410,161 @@ export class ErpStateService {
         { inventoryItemId: 'inv-tomato', itemName: 'Farm Fresh Tomato', quantityPerYield: 7, unit: 'kg', wastageBufferPercent: 5 },
         { inventoryItemId: 'inv-oil', itemName: 'Refined Sunflower Oil', quantityPerYield: 4, unit: 'L', wastageBufferPercent: 3 },
       ],
+      updatedAt: '2026-12-26T10:30:00.000Z',
     },
     {
       id: 'rcp-vegmeal',
       foodItemId: 'fd-vegmeal',
-      name: 'South Indian Veg Meals (100 Servings)',
+      name: 'South Indian Veg Meals Thali',
+      version: 1,
+      status: 'PUBLISHED',
       yieldServings: 100,
+      prepTimeMinutes: 40,
+      cookTimeMinutes: 60,
+      kitchenStation: 'HOT_KITCHEN',
+      targetFoodCostPct: 32,
+      allergens: [],
+      chefNotes: 'Hold sambar at 75°C in insulated cambros. Dispatch poriyal separately to avoid sogginess.',
+      instructions: [
+        'Wash and steam rice in industrial boiler in 2 batches for fluffy separate grains.',
+        'Prepare sambar base with sautéed onion, tomato, seasonal vegetables, and freshly ground sambar masala.',
+        'Temper oil with mustard, fenugreek, dry red chili, and curry leaves; fold into sambar before sealing.',
+        'Portion rice, sambar, rasam, poriyal, curd, and crisp accompaniments per thali standard.',
+      ],
       items: [
         { inventoryItemId: 'inv-rice', itemName: 'Sona Masoori Rice', quantityPerYield: 15, unit: 'kg', wastageBufferPercent: 4 },
         { inventoryItemId: 'inv-onion', itemName: 'Red Onion', quantityPerYield: 6, unit: 'kg', wastageBufferPercent: 5 },
         { inventoryItemId: 'inv-tomato', itemName: 'Farm Fresh Tomato', quantityPerYield: 8, unit: 'kg', wastageBufferPercent: 5 },
         { inventoryItemId: 'inv-oil', itemName: 'Refined Sunflower Oil', quantityPerYield: 3, unit: 'L', wastageBufferPercent: 3 },
       ],
+      updatedAt: '2026-12-24T08:15:00.000Z',
+    },
+    {
+      id: 'rcp-idli',
+      foodItemId: 'fd-idli',
+      name: 'Soft Idli & Hotel Sambar',
+      version: 1,
+      status: 'PUBLISHED',
+      yieldServings: 100,
+      prepTimeMinutes: 25,
+      cookTimeMinutes: 20,
+      kitchenStation: 'TIFFIN',
+      targetFoodCostPct: 28,
+      allergens: [],
+      chefNotes: 'Ferment batter 10–12 hours at 28–30°C. Steam 11 minutes per rack for pillowy texture.',
+      instructions: [
+        'Grease commercial idli racks lightly with sunflower oil.',
+        'Pour fermented batter three-quarter full into moulds and steam 11 minutes under steady pressure.',
+        'Prepare tiffin sambar with diced tomato, shallots, and roasted spice blend.',
+        'Serve 3 idlis per plate with hot sambar and fresh chutney.',
+      ],
+      items: [
+        { inventoryItemId: 'inv-rice', itemName: 'Sona Masoori Rice', quantityPerYield: 9, unit: 'kg', wastageBufferPercent: 3 },
+        { inventoryItemId: 'inv-onion', itemName: 'Red Onion', quantityPerYield: 4, unit: 'kg', wastageBufferPercent: 5 },
+        { inventoryItemId: 'inv-tomato', itemName: 'Farm Fresh Tomato', quantityPerYield: 5, unit: 'kg', wastageBufferPercent: 5 },
+        { inventoryItemId: 'inv-oil', itemName: 'Refined Sunflower Oil', quantityPerYield: 1.5, unit: 'L', wastageBufferPercent: 2 },
+      ],
+      updatedAt: '2026-12-20T06:00:00.000Z',
+    },
+    {
+      id: 'rcp-dosa',
+      foodItemId: 'fd-dosa',
+      name: 'Crispy Masala Dosa',
+      version: 1,
+      status: 'PUBLISHED',
+      yieldServings: 100,
+      prepTimeMinutes: 30,
+      cookTimeMinutes: 35,
+      kitchenStation: 'TIFFIN',
+      targetFoodCostPct: 30,
+      allergens: [],
+      chefNotes: 'Season cast-iron tawa at 195°C. Keep potato masala moist for smooth spreading.',
+      instructions: [
+        'Sauté sliced red onion and spices in sunflower oil for potato masala filling.',
+        'Spread thin dosa batter evenly on hot tawa and drizzle oil around edges.',
+        'Add portioned filling, fold crisply, and dispatch live or hot-packed.',
+      ],
+      items: [
+        { inventoryItemId: 'inv-rice', itemName: 'Sona Masoori Rice', quantityPerYield: 10, unit: 'kg', wastageBufferPercent: 4 },
+        { inventoryItemId: 'inv-onion', itemName: 'Red Onion', quantityPerYield: 6, unit: 'kg', wastageBufferPercent: 5 },
+        { inventoryItemId: 'inv-oil', itemName: 'Refined Sunflower Oil', quantityPerYield: 3.5, unit: 'L', wastageBufferPercent: 4 },
+      ],
+      updatedAt: '2026-12-21T07:00:00.000Z',
+    },
+    {
+      id: 'rcp-chkcurry',
+      foodItemId: 'fd-chkcurry',
+      name: 'Spicy South Indian Chicken Curry',
+      version: 1,
+      status: 'PUBLISHED',
+      yieldServings: 100,
+      prepTimeMinutes: 30,
+      cookTimeMinutes: 50,
+      kitchenStation: 'GRAVY',
+      targetFoodCostPct: 40,
+      allergens: [],
+      chefNotes: 'Brown onions deeply for rich amber color without artificial coloring.',
+      instructions: [
+        'Heat oil in tilt-pan, sauté sliced onions till deep golden.',
+        'Add ground tomatoes and spices; cook till oil separates cleanly.',
+        'Fold in curry-cut chicken, sear 10 mins, add warm stock, and simmer until tender.',
+      ],
+      items: [
+        { inventoryItemId: 'inv-chicken', itemName: 'Fresh Chicken (Curry Cut)', quantityPerYield: 20, unit: 'kg', wastageBufferPercent: 6 },
+        { inventoryItemId: 'inv-onion', itemName: 'Red Onion', quantityPerYield: 8, unit: 'kg', wastageBufferPercent: 5 },
+        { inventoryItemId: 'inv-tomato', itemName: 'Farm Fresh Tomato', quantityPerYield: 7, unit: 'kg', wastageBufferPercent: 5 },
+        { inventoryItemId: 'inv-oil', itemName: 'Refined Sunflower Oil', quantityPerYield: 4, unit: 'L', wastageBufferPercent: 3 },
+      ],
+      updatedAt: '2026-12-22T09:00:00.000Z',
+    },
+    {
+      id: 'rcp-pongal',
+      foodItemId: 'fd-pongal',
+      name: 'Ghee Ven Pongal & Chutney',
+      version: 1,
+      status: 'PUBLISHED',
+      yieldServings: 100,
+      prepTimeMinutes: 20,
+      cookTimeMinutes: 35,
+      kitchenStation: 'TIFFIN',
+      targetFoodCostPct: 29,
+      allergens: ['Dairy', 'Tree Nuts'],
+      chefNotes: 'Slow-roast moong dal slightly for nutty aroma; temper pepper, cumin & cashews right before service.',
+      instructions: [
+        'Cook washed rice and moong dal in pressure boiler with water and turmeric until soft mash consistency.',
+        'Heat ghee/oil tempering with crushed black pepper, cumin seeds, ginger, cashews, and curry leaves.',
+        'Fold tempering into hot pongal and adjust consistency with warm water.',
+      ],
+      items: [
+        { inventoryItemId: 'inv-rice', itemName: 'Sona Masoori Rice', quantityPerYield: 11, unit: 'kg', wastageBufferPercent: 3 },
+        { inventoryItemId: 'inv-oil', itemName: 'Refined Sunflower Oil', quantityPerYield: 2.5, unit: 'L', wastageBufferPercent: 2 },
+      ],
+      updatedAt: '2026-12-21T06:30:00.000Z',
+    },
+    {
+      id: 'rcp-chapati',
+      foodItemId: 'fd-chapati',
+      name: 'Whole-Wheat Chapati & Veg Kurma',
+      version: 1,
+      status: 'PUBLISHED',
+      yieldServings: 100,
+      prepTimeMinutes: 35,
+      cookTimeMinutes: 40,
+      kitchenStation: 'BREAD_GRILL',
+      targetFoodCostPct: 33,
+      allergens: ['Gluten'],
+      chefNotes: 'Rest kneaded dough 20 mins covered with damp cloth for soft layered chapatis.',
+      instructions: [
+        'Roll dough balls evenly on commercial sheeting machine and roast on dry tawa.',
+        'Prepare mixed vegetable kurma base with sautéed onion, tomato, coconut paste, and whole spices.',
+        'Stack chapatis in cloth-lined hot boxes; pack kurma separately.',
+      ],
+      items: [
+        { inventoryItemId: 'inv-onion', itemName: 'Red Onion', quantityPerYield: 6, unit: 'kg', wastageBufferPercent: 5 },
+        { inventoryItemId: 'inv-tomato', itemName: 'Farm Fresh Tomato', quantityPerYield: 6, unit: 'kg', wastageBufferPercent: 5 },
+        { inventoryItemId: 'inv-oil', itemName: 'Refined Sunflower Oil', quantityPerYield: 2.8, unit: 'L', wastageBufferPercent: 3 },
+      ],
+      updatedAt: '2026-12-23T08:00:00.000Z',
     },
   ];
 
@@ -472,6 +640,70 @@ export class ErpStateService {
     { id: 'ntf-2', severity: 'CRITICAL', title: 'XYZ Meal Count Overage Approval Required', message: 'Lunch count 1,185 exceeds contract baseline 1,050 by 12.9%.', read: false, createdAt: '2026-12-28T08:05:00.000Z' },
     { id: 'ntf-3', severity: 'INFO', title: 'Contract Expiring Soon: XYZ Manufacturing', message: 'CTR-XYZ-2026-01 expires in 18 days. Schedule renewal review.', read: false, createdAt: '2026-12-28T06:00:00.000Z' },
   ];
+
+  addRecipe(input: Omit<RecipeRecord, 'id' | 'version' | 'updatedAt'>): RecipeRecord {
+    const record: RecipeRecord = {
+      ...input,
+      id: `rcp_${crypto.randomUUID().slice(0, 8)}`,
+      version: 1,
+      updatedAt: new Date().toISOString(),
+    };
+    this.recipes.unshift(record);
+    const food = this.foodItems.find((f) => f.id === input.foodItemId);
+    if (food) food.hasRecipe = true;
+    return record;
+  }
+
+  updateRecipe(id: string, input: Partial<Omit<RecipeRecord, 'id' | 'version' | 'updatedAt'>>): RecipeRecord | null {
+    const idx = this.recipes.findIndex((r) => r.id === id);
+    if (idx < 0) return null;
+    const prev = this.recipes[idx];
+    const updated: RecipeRecord = {
+      ...prev,
+      ...input,
+      version: prev.version + 1,
+      updatedAt: new Date().toISOString(),
+    };
+    this.recipes[idx] = updated;
+    const food = this.foodItems.find((f) => f.id === updated.foodItemId);
+    if (food) food.hasRecipe = true;
+    return updated;
+  }
+
+  deleteRecipe(id: string): RecipeRecord | null {
+    const idx = this.recipes.findIndex((r) => r.id === id);
+    if (idx < 0) return null;
+    const [removed] = this.recipes.splice(idx, 1);
+    const stillLinked = this.recipes.some((r) => r.foodItemId === removed.foodItemId);
+    const food = this.foodItems.find((f) => f.id === removed.foodItemId);
+    if (food && !stillLinked) food.hasRecipe = false;
+    return removed;
+  }
+
+  scaleRecipe(id: string, servings: number) {
+    const recipe = this.recipes.find((r) => r.id === id);
+    if (!recipe) return null;
+    const factor = servings / Math.max(1, recipe.yieldServings);
+    const lines = recipe.items.map((item) => {
+      const inv = this.inventory.find((i) => i.id === item.inventoryItemId);
+      const baseQty = Math.round(item.quantityPerYield * factor * 100) / 100;
+      const requiredQty = Math.round(baseQty * (1 + item.wastageBufferPercent / 100) * 100) / 100;
+      const availableQty = inv?.currentQuantity ?? 0;
+      const unitCost = inv?.unitCost ?? 0;
+      return {
+        ...item,
+        baseQty,
+        requiredQty,
+        availableQty,
+        shortageQty: Math.max(0, Math.round((requiredQty - availableQty) * 100) / 100),
+        unitCost,
+        lineCost: Math.round(requiredQty * unitCost * 100) / 100,
+      };
+    });
+    const totalBatchCost = Math.round(lines.reduce((s, l) => s + l.lineCost, 0) * 100) / 100;
+    const costPerServing = Math.round((totalBatchCost / Math.max(1, servings)) * 100) / 100;
+    return { recipe, servings, totalBatchCost, costPerServing, lines };
+  }
 
   calculateDemandForMenu(menuId: string | undefined, servings: number) {
     const menu = this.menus.find((m) => m.id === menuId);

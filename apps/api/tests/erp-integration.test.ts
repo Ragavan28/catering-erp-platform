@@ -109,4 +109,38 @@ describe('Event Bus, End-to-End ERP Integration & Contracts', () => {
     expect(spec.tags).toHaveLength(29);
     expect(Object.keys(spec.paths).length).toBeGreaterThan(25);
   });
+
+  it('supports full recipe CRUD, versioning, dish linkage, and yield scaling', () => {
+    const c = createContainer();
+    const poori = c.erp.foodItems.find((f) => f.id === 'fd-poori')!;
+    expect(poori.hasRecipe).toBe(false);
+
+    const created = c.erp.addRecipe({
+      foodItemId: 'fd-poori',
+      name: 'Poori Masala Bulk',
+      status: 'PUBLISHED',
+      yieldServings: 100,
+      prepTimeMinutes: 25,
+      cookTimeMinutes: 30,
+      kitchenStation: 'TIFFIN',
+      targetFoodCostPct: 30,
+      allergens: ['Gluten'],
+      chefNotes: 'Serve crisp and hot.',
+      instructions: ['Knead dough', 'Roll and deep fry', 'Serve with potato masala'],
+      items: [{ inventoryItemId: 'inv-oil', itemName: 'Refined Sunflower Oil', quantityPerYield: 5, unit: 'L', wastageBufferPercent: 4 }],
+    });
+    expect(created.version).toBe(1);
+    expect(c.erp.foodItems.find((f) => f.id === 'fd-poori')?.hasRecipe).toBe(true);
+
+    const scaled = c.erp.scaleRecipe(created.id, 250);
+    expect(scaled?.servings).toBe(250);
+    expect(scaled?.lines[0].requiredQty).toBe(13); // 5 * 2.5 * 1.04
+
+    const updated = c.erp.updateRecipe(created.id, { yieldServings: 120 });
+    expect(updated?.version).toBe(2);
+
+    const deleted = c.erp.deleteRecipe(created.id);
+    expect(deleted?.id).toBe(created.id);
+    expect(c.erp.foodItems.find((f) => f.id === 'fd-poori')?.hasRecipe).toBe(false);
+  });
 });
