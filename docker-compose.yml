@@ -44,6 +44,9 @@ services:
     environment:
       NODE_ENV: production
       PORT: 4000
+      CORS_ORIGIN: http://localhost:8080
+      JWT_SECRET: catering-erp-docker-jwt-secret-change-in-prod-987654321
+      JWT_EXPIRES_IN: 8h
       DATABASE_URL: postgresql://catering:catering_dev@postgres:5432/catering_erp?schema=public
       REDIS_URL: redis://redis:6379
       STORAGE_PROVIDER: minio
