@@ -24,22 +24,18 @@ docker-compose.yml    # PostgreSQL 16, Redis 7, MinIO (S3), API & Web
 ## Quick Start (Local)
 
 ```powershell
-# 1. Install workspace dependencies
-npm install
+# 1. Install all package dependencies (zero-symlink Windows-safe setup)
+npm run install:all
 
-# 2. Configure environment
-Copy-Item .env.example .env
+# 2. Configure environment (root .env and apps/api/.env are already created for local dev)
+# Copy-Item .env.example .env
 
-# 3. Copy generated food photography assets (see list in setup output)
-New-Item -ItemType Directory -Force apps\web\public\images
-
-# 4. Build shared contracts, generate Prisma client, typecheck & run tests
-npm run build -w @catering-erp/contracts
+# 3. Generate Prisma client, typecheck & run tests
 npm run db:generate
 npm run typecheck
 npm run test
 
-# 5. Start API (http://localhost:4000) and Web (http://localhost:5173)
+# 4. Start API (http://localhost:4000) and Web (http://localhost:5173)
 npm run dev:api
 npm run dev:web
 ```

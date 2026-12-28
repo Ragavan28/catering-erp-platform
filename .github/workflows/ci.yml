@@ -14,8 +14,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - run: npm install
-      - run: npm run db:generate -w @catering-erp/api
+      - run: npm run install:all
+      - run: npm run db:generate
       - run: npm run typecheck
       - run: npm run test
       - run: npm run build

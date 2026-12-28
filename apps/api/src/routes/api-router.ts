@@ -515,7 +515,7 @@ export function createApiRouter(c: AppContainer): Router {
   router.get('/pnl', guard('profit-and-loss'), requirePermission('profit-and-loss:read'), (_req, res) => {
     ok(res, c.erp.computePnL());
   });
-  router.get('/reports/dashboard', guard('reports-and-analytics'), requirePermission('reports-and-analytics:read'), (_req, res) => {
+  router.get('/reports/dashboard', guard('reports-and-analytics'), requirePermission('reports-and-analytics:read'), (req, res) => {
     ok(res, {
       pnl: c.erp.computePnL(),
       companies: c.erp.companies,
