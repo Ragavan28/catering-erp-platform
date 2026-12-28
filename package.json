@@ -1,0 +1,24 @@
+{
+  "name": "catering-erp-platform",
+  "version": "1.0.0",
+  "private": true,
+  "description": "AI-Powered Modular Catering ERP with Dynamic Workflow Engine and Configuration-Driven Architecture",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "build": "npm run build -w @catering-erp/contracts && npm run build -w @catering-erp/api && npm run build -w @catering-erp/web",
+    "dev:api": "npm run dev -w @catering-erp/api",
+    "dev:web": "npm run dev -w @catering-erp/web",
+    "typecheck": "npm run typecheck -w @catering-erp/contracts && npm run typecheck -w @catering-erp/api && npm run typecheck -w @catering-erp/web",
+    "test": "npm run test -w @catering-erp/api",
+    "db:generate": "npm run db:generate -w @catering-erp/api",
+    "db:migrate": "npm run db:migrate -w @catering-erp/api",
+    "db:seed": "npm run db:seed -w @catering-erp/api",
+    "openapi:export": "npm run openapi:export -w @catering-erp/api"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}
