@@ -13,7 +13,7 @@ export function LoginPage() {
 
   const [mode, setMode] = useState<'LOGIN' | 'REGISTER'>('LOGIN');
   const [name, setName] = useState('');
-  const [email, setEmail] = useState('owner@annapoorna-erp.com');
+  const [email, setEmail] = useState('owner@rekhacaters.com');
   const [password, setPassword] = useState('');
   const [showPwd, setShowPwd] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -42,7 +42,7 @@ export function LoginPage() {
 
   const fillDemoOwner = () => {
     setMode('LOGIN');
-    setEmail('owner@annapoorna-erp.com');
+    setEmail('owner@rekhacaters.com');
     setPassword('Admin@123');
     setError(null);
   };
@@ -60,12 +60,16 @@ export function LoginPage() {
         <div className="absolute inset-0 bg-gradient-to-br from-navy-950/95 via-navy/90 to-navy-700/80" />
 
         <div className="relative z-10 flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-brand-green text-lg font-bold text-white shadow-lg">
-            A
-          </div>
+          <SmartMediaImage
+            src="/images/rekha-logo.svg"
+            alt="Rekha Caters Logo"
+            category="COMPANY"
+            fit="contain"
+            className="h-12 w-12 rounded-xl bg-white p-1 shadow-lg"
+          />
           <div>
-            <p className="text-lg font-bold tracking-tight text-white">Annapoorna ERP</p>
-            <p className="text-xs text-sky-200">AI-Powered Modular Catering Platform</p>
+            <p className="text-xl font-extrabold tracking-tight text-white">Rekha Caters</p>
+            <p className="text-xs text-sky-200">AI-Powered Modular Catering ERP</p>
           </div>
         </div>
 
@@ -108,10 +112,16 @@ export function LoginPage() {
       <div className="flex items-center justify-center p-6 sm:p-10 lg:col-span-5">
         <div className="w-full max-w-md space-y-6">
           <div className="flex items-center gap-2.5 lg:hidden">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-green font-bold text-white">A</div>
+            <SmartMediaImage
+              src="/images/rekha-logo.svg"
+              alt="Rekha Caters Logo"
+              category="COMPANY"
+              fit="contain"
+              className="h-10 w-10 rounded-xl bg-white p-0.5 shadow-sm"
+            />
             <div>
-              <p className="text-sm font-bold text-navy dark:text-white">Annapoorna ERP</p>
-              <p className="text-[11px] text-slate-500">Modular Catering Platform</p>
+              <p className="text-base font-extrabold text-navy dark:text-white">Rekha Caters</p>
+              <p className="text-[11px] text-slate-500">Modular Catering ERP</p>
             </div>
           </div>
 
@@ -123,7 +133,7 @@ export function LoginPage() {
               <p className="mt-1 text-xs text-slate-500">
                 {mode === 'LOGIN'
                   ? 'Sign in with your PostgreSQL-backed ERP credentials.'
-                  : 'New accounts join Annapoorna tenant as Operations Manager.'}
+                  : 'New accounts join Rekha Caters tenant as Operations Manager.'}
               </p>
             </div>
 
@@ -183,7 +193,7 @@ export function LoginPage() {
                     type="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="owner@annapoorna-erp.com"
+                    placeholder="owner@rekhacaters.com"
                     className="pl-9"
                     autoComplete="email"
                     required
@@ -236,7 +246,7 @@ export function LoginPage() {
                       <Sparkles className="h-3.5 w-3.5" /> Seeded Owner Account
                     </p>
                     <p className="truncate font-mono text-[11px] text-slate-600 dark:text-slate-300">
-                      owner@annapoorna-erp.com / Admin@123
+                      owner@rekhacaters.com / Admin@123
                     </p>
                   </div>
                   <Button type="button" size="sm" variant="success" onClick={fillDemoOwner}>

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300">
+  <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#FEE2E2"/><stop offset="100%" stop-color="#FECACA"/></linearGradient></defs>
+  <rect width="400" height="300" fill="url(#g)"/>
+  <ellipse cx="200" cy="235" rx="115" ry="18" fill="#7F1D1D" opacity="0.16"/>
+  <circle cx="155" cy="168" r="56" fill="#DC2626"/><ellipse cx="136" cy="148" rx="14" ry="8" fill="#FCA5A5" opacity="0.5" transform="rotate(-30 136 148)"/>
+  <path d="M155 112 L140 100 L155 107 L170 98 L160 112 L175 118 L155 116 L138 122 Z" fill="#15803D"/>
+  <circle cx="248" cy="180" r="46" fill="#EF4444"/><ellipse cx="232" cy="163" rx="11" ry="6" fill="#FEE2E2" opacity="0.55" transform="rotate(-30 232 163)"/>
+  <path d="M248 134 L236 125 L248 130 L260 123 L252 134 Z" fill="#16A34A"/>
+  <text x="200" y="274" text-anchor="middle" font-family="Inter,sans-serif" font-size="14" font-weight="700" fill="#991B1B">FARM FRESH TOMATO</text>
+</svg>

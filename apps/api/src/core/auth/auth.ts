@@ -54,8 +54,8 @@ export function authMiddleware(req: Request, _res: Response, next: NextFunction)
     req.actor = {
       userId: 'demo-owner',
       tenantId: req.header('x-tenant-id') ?? 'tenant-acme',
-      email: 'owner@annapoorna-erp.com',
-      name: 'Rajesh Kumar',
+      email: 'owner@rekhacaters.com',
+      name: 'Rekha Sundaram',
       roles: ['OWNER' as UserRole],
       permissions: ['*'],
       correlationId,

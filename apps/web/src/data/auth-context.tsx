@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 
-const TOKEN_KEY = 'annapoorna_auth_token';
-const USER_KEY = 'annapoorna_auth_user';
+const TOKEN_KEY = 'rekha_caters_auth_token';
+const USER_KEY = 'rekha_caters_auth_user';
 
 export interface AuthUser {
   id: string;

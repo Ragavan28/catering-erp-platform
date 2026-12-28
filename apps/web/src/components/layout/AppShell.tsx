@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard,
@@ -32,6 +32,7 @@ import { cn } from '@/lib/utils';
 import { useErp } from '@/data/erp-context';
 import { useAuth } from '@/data/auth-context';
 import { Badge } from '@/components/ui/primitives';
+import { SmartMediaImage } from '@/components/media/SmartMediaImage';
 
 const NAV_GROUPS = [
   {
@@ -39,7 +40,7 @@ const NAV_GROUPS = [
     items: [
       { label: 'Dashboard', to: '/', icon: LayoutDashboard },
       { label: 'Companies', to: '/companies', icon: Building2 },
-      { label: 'Menus', to: '/menus', icon: UtensilsCrossed },
+      { label: 'Menu Timetable', to: '/menus', icon: UtensilsCrossed },
       { label: 'Meal Planning', to: '/meal-planning', icon: CalendarDays },
       { label: 'Recipes', to: '/recipes', icon: BookOpen },
       { label: 'Kitchen', to: '/kitchen', icon: ChefHat },
@@ -79,17 +80,54 @@ export function AppShell() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
-  const { darkMode, toggleDarkMode, notifications, markAllNotificationsRead } = useErp();
+  const [searchQuery, setSearchQuery] = useState('');
+  const [searchOpen, setSearchOpen] = useState(false);
+
+  const { darkMode, toggleDarkMode, notifications, markAllNotificationsRead, settings, companies, foodItems, recipes, inventory } = useErp();
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const unreadCount = notifications.filter((n) => !n.read).length;
 
-  const initials = (user?.name ?? 'RK')
+  const initials = (user?.name ?? 'RS')
     .split(' ')
     .map((p) => p[0])
     .join('')
     .slice(0, 2)
     .toUpperCase();
+
+  const searchResults = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return [];
+    const results: Array<{ label: string; sub: string; to: string }> = [];
+    for (const c of companies) {
+      if (c.name.toLowerCase().includes(q) || c.code.toLowerCase().includes(q)) {
+        results.push({ label: c.name, sub: `Company · ${c.code}`, to: `/menus?companyId=${c.id}` });
+      }
+    }
+    for (const f of foodItems) {
+      if (f.name.toLowerCase().includes(q)) {
+        results.push({ label: f.name, sub: `Dish · ₹${f.basePrice}`, to: `/recipes?foodId=${f.id}` });
+      }
+    }
+    for (const r of recipes) {
+      if (r.name.toLowerCase().includes(q)) {
+        results.push({ label: r.name, sub: `Recipe · v${r.version}`, to: `/recipes?foodId=${r.foodItemId}` });
+      }
+    }
+    for (const i of inventory) {
+      if (i.name.toLowerCase().includes(q) || i.sku.toLowerCase().includes(q)) {
+        results.push({ label: i.name, sub: `Inventory · ${i.currentQuantity} ${i.unit}`, to: '/inventory' });
+      }
+    }
+    for (const g of NAV_GROUPS) {
+      for (const item of g.items) {
+        if (item.label.toLowerCase().includes(q)) {
+          results.push({ label: item.label, sub: 'Page', to: item.to });
+        }
+      }
+    }
+    return results.slice(0, 8);
+  }, [searchQuery, companies, foodItems, recipes, inventory]);
 
   const handleLogout = async () => {
     setUserMenuOpen(false);
@@ -100,12 +138,16 @@ export function AppShell() {
   const sidebarContent = (
     <div className="flex h-full flex-col bg-navy text-slate-200 dark:bg-navy-950">
       <div className="flex items-center gap-3 border-b border-white/10 px-5 py-4">
-        <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-green font-bold text-white shadow-sm">
-          A
-        </div>
+        <SmartMediaImage
+          src="/images/rekha-logo.svg"
+          alt="Rekha Caters Logo"
+          category="COMPANY"
+          fit="contain"
+          className="h-10 w-10 shrink-0 rounded-xl bg-white p-0.5 shadow-md"
+        />
         <div className="min-w-0">
-          <p className="truncate text-sm font-bold tracking-tight text-white">Annapoorna ERP</p>
-          <p className="truncate text-[11px] text-sky-200/75">AI Modular Catering</p>
+          <p className="truncate text-sm font-extrabold tracking-tight text-white">{settings.brandName}</p>
+          <p className="truncate text-[10px] text-sky-200/80">{settings.tagline}</p>
         </div>
       </div>
 
@@ -146,12 +188,12 @@ export function AppShell() {
       <div className="border-t border-white/10 p-4">
         <div className="rounded-xl bg-white/5 p-3">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-medium text-sky-200">Architecture</span>
+            <span className="text-[11px] font-medium text-sky-200">Platform</span>
             <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
               29 Modules
             </span>
           </div>
-          <p className="mt-1 text-[11px] text-slate-300/80">Modular Monolith · DAG Safe · Versioned</p>
+          <p className="mt-1 text-[11px] text-slate-300/80">Modular Monolith · DAG Safe · Live</p>
         </div>
       </div>
     </div>
@@ -159,10 +201,8 @@ export function AppShell() {
 
   return (
     <div className="flex min-h-screen bg-slate-50 dark:bg-slate-950">
-      {/* Desktop Navy Sidebar */}
       <aside className="hidden w-64 shrink-0 print:hidden lg:sticky lg:top-0 lg:block lg:h-screen">{sidebarContent}</aside>
 
-      {/* Mobile Drawer */}
       {drawerOpen && (
         <div className="fixed inset-0 z-50 flex lg:hidden">
           <div className="fixed inset-0 bg-slate-950/50 backdrop-blur-sm" onClick={() => setDrawerOpen(false)} />
@@ -179,7 +219,6 @@ export function AppShell() {
         </div>
       )}
 
-      {/* Main Content */}
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-slate-200/80 bg-white/90 px-4 backdrop-blur-md print:hidden dark:border-slate-800 dark:bg-slate-900/90 sm:px-6">
           <div className="flex items-center gap-3">
@@ -190,13 +229,44 @@ export function AppShell() {
             >
               <Menu className="h-5 w-5" />
             </button>
+
+            {/* Working Live Global Quick Search */}
             <div className="relative hidden w-72 sm:block md:w-96">
               <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
               <input
                 type="text"
-                placeholder="Search companies, menus, workflows, invoices..."
+                value={searchQuery}
+                onFocus={() => setSearchOpen(true)}
+                onBlur={() => setTimeout(() => setSearchOpen(false), 180)}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value);
+                  setSearchOpen(true);
+                }}
+                placeholder="Search companies, dishes, recipes, inventory..."
                 className="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 pl-9 pr-3 text-sm focus:border-navy-600 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800"
               />
+              {searchOpen && searchQuery.trim() && (
+                <div className="absolute left-0 right-0 top-11 z-50 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-elevated dark:border-slate-700 dark:bg-slate-900">
+                  {searchResults.length === 0 ? (
+                    <p className="p-3 text-xs text-slate-500">No matches found for &ldquo;{searchQuery}&rdquo;</p>
+                  ) : (
+                    searchResults.map((res, i) => (
+                      <button
+                        key={i}
+                        onMouseDown={() => {
+                          navigate(res.to);
+                          setSearchQuery('');
+                          setSearchOpen(false);
+                        }}
+                        className="flex w-full items-center justify-between border-b border-slate-100 px-3.5 py-2 text-left text-xs last:border-0 hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-800"
+                      >
+                        <span className="font-semibold text-slate-900 dark:text-white">{res.label}</span>
+                        <span className="text-[10px] text-slate-500">{res.sub}</span>
+                      </button>
+                    ))
+                  )}
+                </div>
+              )}
             </div>
           </div>
 
@@ -212,6 +282,7 @@ export function AppShell() {
             >
               {darkMode ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </button>
+
             <div className="relative">
               <button
                 onClick={() => setNotifOpen((o) => !o)}
@@ -245,6 +316,7 @@ export function AppShell() {
                 </div>
               )}
             </div>
+
             <div className="relative ml-1 border-l border-slate-200 pl-3 dark:border-slate-700">
               <button
                 onClick={() => setUserMenuOpen((o) => !o)}
@@ -254,10 +326,8 @@ export function AppShell() {
                   {initials}
                 </div>
                 <div className="hidden md:block">
-                  <p className="text-xs font-semibold text-slate-900 dark:text-white">{user?.name ?? 'Rajesh Kumar'}</p>
-                  <p className="text-[11px] text-slate-500">
-                    {user?.roles?.[0] ?? 'OWNER'} · {user?.tenantCode ?? 'ACME'}
-                  </p>
+                  <p className="text-xs font-semibold text-slate-900 dark:text-white">{user?.name ?? 'Rekha Sundaram'}</p>
+                  <p className="text-[11px] text-slate-500">{user?.roles?.[0] ?? 'OWNER'} · {settings.brandName}</p>
                 </div>
               </button>
               {userMenuOpen && (
@@ -265,7 +335,7 @@ export function AppShell() {
                   <div className="border-b border-slate-100 px-3.5 py-2.5 dark:border-slate-800">
                     <p className="truncate text-xs font-bold text-slate-900 dark:text-white">{user?.name}</p>
                     <p className="truncate text-[11px] text-slate-500">{user?.email}</p>
-                    <p className="mt-0.5 truncate text-[10px] font-medium text-emerald-600">{user?.tenantName}</p>
+                    <p className="mt-0.5 truncate text-[10px] font-medium text-emerald-600">{user?.tenantName ?? settings.brandName}</p>
                   </div>
                   <button
                     onClick={handleLogout}

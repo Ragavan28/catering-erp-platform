@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300">
+  <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#FFF7ED"/><stop offset="100%" stop-color="#FED7AA"/></linearGradient></defs>
+  <rect width="400" height="300" fill="url(#g)"/>
+  <ellipse cx="200" cy="212" rx="135" ry="28" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="4"/>
+  <!-- Medu Vada -->
+  <circle cx="152" cy="175" r="46" fill="#C2410C"/>
+  <circle cx="152" cy="175" r="40" fill="#D97706"/>
+  <circle cx="152" cy="175" r="14" fill="#FFFFFF"/>
+  <!-- Crispy Samosa -->
+  <polygon points="248,118 296,204 200,204" fill="#B45309"/>
+  <polygon points="248,128 286,198 210,198" fill="#F59E0B"/>
+  <!-- Mint chutney cup -->
+  <ellipse cx="204" cy="122" rx="22" ry="11" fill="#16A34A"/>
+  <text x="200" y="274" text-anchor="middle" font-family="Inter,sans-serif" font-size="14" font-weight="700" fill="#9A3412">MEDU VADA &amp; SAMOSA</text>
+</svg>

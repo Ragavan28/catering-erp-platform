@@ -13,6 +13,7 @@ import {
   ArrowUpCircle,
   ArrowDownCircle,
   PackageCheck,
+  Trash2,
 } from 'lucide-react';
 import { useErp } from '@/data/erp-context';
 import { Badge, Button, Card, CardContent, CardHeader, CardTitle, Input, PageHeader, Select } from '@/components/ui/primitives';
@@ -20,7 +21,7 @@ import { SmartMediaImage } from '@/components/media/SmartMediaImage';
 import { formatINR } from '@/lib/utils';
 
 export function MealPlanningPage() {
-  const { companies, mealCounts, addMealCount, approveMealCount } = useErp();
+  const { companies, mealCounts, addMealCount, approveMealCount, deleteMealCount } = useErp();
   const [showAdd, setShowAdd] = useState(false);
   const [companyId, setCompanyId] = useState(companies[0]?.id ?? 'cmp-abc');
   const [mealType, setMealType] = useState<MealType>('LUNCH');
@@ -101,11 +102,16 @@ export function MealPlanningPage() {
                     <AlertTriangle className="h-3.5 w-3.5" /> Exceeds contract baseline — approval required
                   </p>
                 )}
-                {mc.status !== 'APPROVED' && (
-                  <Button size="sm" variant="success" className="w-full" onClick={() => approveMealCount(mc.id)}>
-                    <CheckCircle2 className="h-4 w-4" /> Approve & Trigger Event Chain
+                <div className="flex items-center gap-2">
+                  {mc.status !== 'APPROVED' && (
+                    <Button size="sm" variant="success" className="flex-1" onClick={() => approveMealCount(mc.id)}>
+                      <CheckCircle2 className="h-4 w-4" /> Approve &amp; Trigger Event
+                    </Button>
+                  )}
+                  <Button size="sm" variant="outline" onClick={() => deleteMealCount(mc.id)} aria-label="Delete meal count">
+                    <Trash2 className="h-3.5 w-3.5 text-red-500" />
                   </Button>
-                )}
+                </div>
               </CardContent>
             </Card>
           );
@@ -217,7 +223,7 @@ export function KitchenPage() {
 }
 
 export function InventoryPage() {
-  const { inventory, addInventoryItem, adjustInventoryStock } = useErp();
+  const { inventory, addInventoryItem, deleteInventoryItem, adjustInventoryStock } = useErp();
   const [view, setView] = useState<'CARDS' | 'TABLE'>('CARDS');
   const [showAdd, setShowAdd] = useState(false);
   const [name, setName] = useState('');
@@ -309,6 +315,16 @@ export function InventoryPage() {
                     <Button size="sm" variant="outline" className="flex-1" onClick={() => adjustInventoryStock(item.id, -10, 'Kitchen Issue')}>
                       <ArrowDownCircle className="h-3.5 w-3.5 text-brand-orange" /> -10 {item.unit}
                     </Button>
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      onClick={() => {
+                        if (confirm(`Delete SKU "${item.name}"?`)) deleteInventoryItem(item.id);
+                      }}
+                      aria-label={`Delete ${item.name}`}
+                    >
+                      <Trash2 className="h-3.5 w-3.5 text-red-500" />
+                    </Button>
                   </div>
                   {item.expiryDate && <p className="mt-2 text-[11px] text-slate-500">Expiry: {item.expiryDate}</p>}
                 </CardContent>
@@ -352,7 +368,7 @@ export function InventoryPage() {
 }
 
 export function PurchasePage() {
-  const { purchaseRequests, inventory, createPurchaseRequest, approvePR, receivePurchaseOrder } = useErp();
+  const { purchaseRequests, inventory, createPurchaseRequest, approvePR, receivePurchaseOrder, deletePurchaseRequest } = useErp();
   const [showAdd, setShowAdd] = useState(false);
   const [itemId, setItemId] = useState(inventory[0]?.id ?? '');
   const [qty, setQty] = useState('50');
@@ -426,6 +442,11 @@ export function PurchasePage() {
                     <PackageCheck className="h-3.5 w-3.5" /> Receive Goods (GRN)
                   </Button>
                 )}
+                {pr.status !== 'RECEIVED' && (
+                  <Button size="icon" variant="ghost" onClick={() => deletePurchaseRequest(pr.id)} aria-label="Delete PR">
+                    <Trash2 className="h-3.5 w-3.5 text-red-500" />
+                  </Button>
+                )}
               </div>
             </CardContent>
           </Card>
@@ -436,7 +457,7 @@ export function PurchasePage() {
 }
 
 export function EmployeesPage() {
-  const { employees, addEmployee } = useErp();
+  const { employees, addEmployee, toggleEmployeeStatus, deleteEmployee } = useErp();
   const [showAdd, setShowAdd] = useState(false);
   const [fullName, setFullName] = useState('');
   const [designation, setDesignation] = useState('Commis Chef');
@@ -494,9 +515,16 @@ export function EmployeesPage() {
               </div>
               <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3 text-xs dark:border-slate-800">
                 <Badge>{s.department}</Badge>
-                <span className="font-semibold text-brand-green">Att: {s.attendanceRatePct}%</span>
+                <button onClick={() => toggleEmployeeStatus(s.id)}>
+                  <Badge variant={s.status === 'ACTIVE' ? 'success' : 'warning'}>{s.status}</Badge>
+                </button>
               </div>
-              <p className="mt-2 text-xs text-slate-500">Monthly Salary: <strong className="text-slate-900 dark:text-white">{formatINR(s.monthlySalary)}</strong></p>
+              <div className="mt-2 flex items-center justify-between text-xs text-slate-500">
+                <span>Salary: <strong className="text-slate-900 dark:text-white">{formatINR(s.monthlySalary)}</strong></span>
+                <button onClick={() => deleteEmployee(s.id)} className="text-slate-400 hover:text-red-500" aria-label={`Remove ${s.fullName}`}>
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              </div>
             </CardContent>
           </Card>
         ))}
@@ -506,7 +534,7 @@ export function EmployeesPage() {
 }
 
 export function ExpensesPage() {
-  const { expenses, addExpense, approveExpense } = useErp();
+  const { expenses, addExpense, approveExpense, deleteExpense } = useErp();
   const [showAdd, setShowAdd] = useState(false);
   const [category, setCategory] = useState('FUEL_LPG');
   const [description, setDescription] = useState('');
@@ -558,6 +586,9 @@ export function ExpensesPage() {
                 {e.status !== 'APPROVED' && (
                   <Button size="sm" variant="success" onClick={() => approveExpense(e.id)}>Approve</Button>
                 )}
+                <Button size="icon" variant="ghost" onClick={() => deleteExpense(e.id)} aria-label="Delete expense">
+                  <Trash2 className="h-3.5 w-3.5 text-red-500" />
+                </Button>
               </div>
             </CardContent>
           </Card>

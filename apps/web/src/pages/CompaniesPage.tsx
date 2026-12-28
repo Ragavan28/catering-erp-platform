@@ -1,18 +1,22 @@
 import { useState } from 'react';
-import { Building2, MapPin, Plus, Calendar, IndianRupee, CheckCircle2 } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { MapPin, Plus, Calendar, IndianRupee, CheckCircle2, CalendarDays, Trash2, Search } from 'lucide-react';
 import { useErp } from '@/data/erp-context';
 import { Badge, Button, Card, CardContent, Input, PageHeader, Select } from '@/components/ui/primitives';
 import { SmartMediaImage } from '@/components/media/SmartMediaImage';
 import { formatINR } from '@/lib/utils';
 
 export function CompaniesPage() {
-  const { companies, formFields, addCompany } = useErp();
+  const { companies, formFields, addCompany, deleteCompany } = useErp();
   const [showAdd, setShowAdd] = useState(false);
+  const [search, setSearch] = useState('');
   const [name, setName] = useState('');
   const [code, setCode] = useState('');
   const [industry, setIndustry] = useState('IT & Software');
   const [city, setCity] = useState('Chennai');
   const [customValues, setCustomValues] = useState<Record<string, unknown>>({});
+
+  const visible = companies.filter((c) => !search.trim() || c.name.toLowerCase().includes(search.toLowerCase()) || c.code.toLowerCase().includes(search.toLowerCase()));
 
   const handleCreate = (e: React.FormEvent) => {
     e.preventDefault();
@@ -24,6 +28,7 @@ export function CompaniesPage() {
       contactName: 'Operations Lead',
       contactEmail: `ops@${code.toLowerCase()}.com`,
       contactPhone: '+91 98400 00000',
+      logoUrl: '/images/logo-star.svg',
       coverImageUrl: '/images/veg-meals.jpg',
       locations: [{ name: `${city} Main Campus`, city, capacity: 400 }],
       contractNumber: `CTR-${code.toUpperCase()}-2026`,
@@ -42,11 +47,17 @@ export function CompaniesPage() {
     <div>
       <PageHeader
         title="Client Companies & Contracts"
-        description="Multi-company profiles with cover photography, campus locations, contract SLA thresholds, and dynamic custom fields."
+        description="Multi-company profiles with bespoke corporate logos, cover photos, weekly menu timetable links, and dynamic custom fields."
         actions={
-          <Button onClick={() => setShowAdd((s) => !s)}>
-            <Plus className="h-4 w-4" /> Onboard Company
-          </Button>
+          <>
+            <div className="relative w-56">
+              <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+              <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search company..." className="pl-9" />
+            </div>
+            <Button variant="success" onClick={() => setShowAdd((s) => !s)}>
+              <Plus className="h-4 w-4" /> Onboard Company
+            </Button>
+          </>
         }
       />
 
@@ -54,7 +65,7 @@ export function CompaniesPage() {
         <Card className="mb-6 border-navy-100">
           <CardContent className="p-5">
             <h3 className="mb-4 text-sm font-bold text-slate-900 dark:text-white">
-              New Company Onboarding (Includes {formFields.length} Dynamic Form Builder Fields)
+              New Company Onboarding (Auto-creates blank Mon–Sun menu timetable + {formFields.length} dynamic fields)
             </h3>
             <form onSubmit={handleCreate} className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <div>
@@ -77,33 +88,19 @@ export function CompaniesPage() {
               {formFields.map((field) => (
                 <div key={field.id}>
                   <label className="mb-1 block text-xs font-medium text-slate-600">
-                    {field.label} <span className="text-[10px] text-sky-600">(Custom: {field.type})</span>
+                    {field.label} <span className="text-[10px] text-sky-600">({field.type})</span>
                   </label>
                   {field.type === 'DROPDOWN' || field.type === 'RADIO' ? (
-                    <Select
-                      value={String(customValues[field.key] ?? '')}
-                      onChange={(e) => setCustomValues((p) => ({ ...p, [field.key]: e.target.value }))}
-                    >
+                    <Select value={String(customValues[field.key] ?? '')} onChange={(e) => setCustomValues((p) => ({ ...p, [field.key]: e.target.value }))}>
                       <option value="">Select...</option>
-                      {field.options?.map((o) => (
-                        <option key={o.value} value={o.value}>{o.label}</option>
-                      ))}
+                      {field.options?.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
                     </Select>
-                  ) : field.type === 'BOOLEAN' ? (
+                  ) : field.type === 'BOOLEAN' || field.type === 'CHECKBOX' ? (
                     <label className="flex h-9 items-center gap-2 text-sm">
-                      <input
-                        type="checkbox"
-                        checked={Boolean(customValues[field.key])}
-                        onChange={(e) => setCustomValues((p) => ({ ...p, [field.key]: e.target.checked }))}
-                      />
-                      Enabled
+                      <input type="checkbox" checked={Boolean(customValues[field.key])} onChange={(e) => setCustomValues((p) => ({ ...p, [field.key]: e.target.checked }))} /> Enabled
                     </label>
                   ) : (
-                    <Input
-                      type={field.type === 'CURRENCY' || field.type === 'NUMBER' ? 'number' : 'text'}
-                      value={String(customValues[field.key] ?? '')}
-                      onChange={(e) => setCustomValues((p) => ({ ...p, [field.key]: e.target.value }))}
-                    />
+                    <Input type={field.type === 'CURRENCY' || field.type === 'NUMBER' ? 'number' : 'text'} value={String(customValues[field.key] ?? '')} onChange={(e) => setCustomValues((p) => ({ ...p, [field.key]: e.target.value }))} />
                   )}
                 </div>
               ))}
@@ -117,19 +114,23 @@ export function CompaniesPage() {
         </Card>
       )}
 
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
-        {companies.map((c) => {
+      <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+        {visible.map((c) => {
           const margin = c.monthlyRevenue > 0 ? Math.round(((c.monthlyRevenue - c.monthlyFoodCost) / c.monthlyRevenue) * 100) : 0;
           return (
             <Card key={c.id} className="overflow-hidden transition hover:shadow-elevated">
               <div className="relative h-40">
                 <SmartMediaImage src={c.coverImageUrl} alt={`${c.name} catering profile`} category="COMPANY" className="h-full w-full" />
-                <div className="absolute inset-0 bg-gradient-to-t from-navy-950/85 via-navy-900/25 to-transparent" />
-                <div className="absolute bottom-3 left-4 right-4 flex items-end justify-between">
-                  <div className="flex items-center gap-2.5">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/95 font-bold text-navy shadow-sm">
-                      <Building2 className="h-5 w-5" />
-                    </div>
+                <div className="absolute inset-0 bg-gradient-to-t from-navy-950/90 via-navy-900/35 to-transparent" />
+                <div className="absolute bottom-3 left-4 right-4 flex items-end justify-between gap-2">
+                  <div className="flex items-center gap-3">
+                    <SmartMediaImage
+                      src={c.logoUrl}
+                      alt={`${c.name} logo`}
+                      category="COMPANY"
+                      fit="contain"
+                      className="h-12 w-12 shrink-0 rounded-xl bg-white p-1 shadow-md"
+                    />
                     <div>
                       <p className="text-sm font-bold text-white">{c.name}</p>
                       <p className="text-[11px] text-sky-100">{c.industry} · {c.code}</p>
@@ -158,26 +159,35 @@ export function CompaniesPage() {
                 </div>
 
                 <div className="space-y-1.5 text-xs text-slate-600 dark:text-slate-300">
-                  <p className="flex items-center gap-1.5">
-                    <MapPin className="h-3.5 w-3.5 text-slate-400" />
-                    {c.locations[0]?.name} ({c.locations[0]?.capacity} seats)
-                  </p>
-                  <p className="flex items-center gap-1.5">
-                    <Calendar className="h-3.5 w-3.5 text-slate-400" />
-                    {c.contractNumber} · Ends {c.contractEnd}
-                  </p>
-                  <p className="flex items-center gap-1.5">
-                    <IndianRupee className="h-3.5 w-3.5 text-slate-400" />
-                    Payment Terms: Net {c.paymentTermsDays} days
-                  </p>
+                  <p className="flex items-center gap-1.5"><MapPin className="h-3.5 w-3.5 text-slate-400" /> {c.locations[0]?.name} ({c.locations[0]?.capacity} seats)</p>
+                  <p className="flex items-center gap-1.5"><Calendar className="h-3.5 w-3.5 text-slate-400" /> {c.contractNumber} · Ends {c.contractEnd}</p>
+                  <p className="flex items-center gap-1.5"><IndianRupee className="h-3.5 w-3.5 text-slate-400" /> Payment Terms: Net {c.paymentTermsDays} days</p>
                 </div>
 
-                <div className="flex flex-wrap gap-1.5 border-t border-slate-100 pt-3 dark:border-slate-800">
+                <div className="flex flex-wrap gap-1.5">
                   {Object.entries(c.customAttributes).map(([k, v]) => (
                     <Badge key={k} variant="neutral">
                       <CheckCircle2 className="h-3 w-3 text-emerald-600" /> {k}: {String(v)}
                     </Badge>
                   ))}
+                </div>
+
+                <div className="flex items-center justify-between gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
+                  <Link to={`/menus?companyId=${c.id}`} className="flex-1">
+                    <Button size="sm" className="w-full">
+                      <CalendarDays className="h-3.5 w-3.5" /> Open Weekly Menu Timetable
+                    </Button>
+                  </Link>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      if (confirm(`Remove company "${c.name}"?`)) deleteCompany(c.id);
+                    }}
+                    aria-label={`Delete ${c.name}`}
+                  >
+                    <Trash2 className="h-3.5 w-3.5 text-red-500" />
+                  </Button>
                 </div>
               </CardContent>
             </Card>

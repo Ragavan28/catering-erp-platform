@@ -17,7 +17,7 @@ const registerSchema = z.object({
   name: z.string().trim().min(2, 'Name must be at least 2 characters').max(120),
   email: z.string().trim().email('Please enter a valid email address'),
   password: z.string().min(8, 'Password must be at least 8 characters').max(128),
-  tenantCode: z.string().trim().default('ACME-CATERING'),
+  tenantCode: z.string().trim().default('REKHA-CATERS'),
 });
 
 function asyncHandler(fn: (req: Request, res: Response, next: NextFunction) => Promise<void> | void) {
@@ -242,7 +242,7 @@ export function createAuthRouter(container: AppContainer): Router {
       const actor = req.actor!;
       const prisma = getPrisma();
 
-      let tenantInfo = { code: 'ACME-CATERING', name: 'Annapoorna Enterprise Catering Pvt Ltd' };
+      let tenantInfo = { code: 'REKHA-CATERS', name: 'Rekha Caters Enterprise Pvt Ltd' };
       try {
         const tenant = await prisma.tenant.findUnique({ where: { id: actor.tenantId } });
         if (tenant) tenantInfo = { code: tenant.code, name: tenant.name };

@@ -1,4 +1,4 @@
-# AI-Powered Modular Catering ERP Platform
+# Rekha Caters — AI-Powered Modular Catering ERP Platform
 
 A production-oriented **Modular Monolith** Catering & Industrial Mess Management ERP built with React, TypeScript, Vite, Tailwind CSS, React Flow, Recharts, Node.js, Express, PostgreSQL, Prisma, Redis/BullMQ-ready infrastructure, S3-compatible object storage, and a provider-independent AI Intelligence Gateway.
 

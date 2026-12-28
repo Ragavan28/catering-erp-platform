@@ -1,12 +1,12 @@
 import { useState } from 'react';
-import { ShieldCheck, Wallet, CheckCircle2, Cloud, Sparkles, Plus, RotateCcw } from 'lucide-react';
+import { ShieldCheck, Wallet, CheckCircle2, Cloud, Sparkles, Plus, RotateCcw, Printer, Trash2, Save } from 'lucide-react';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts';
-import { useErp } from '@/data/erp-context';
+import { useErp, type PlatformSettings } from '@/data/erp-context';
 import { Badge, Button, Card, CardContent, CardHeader, CardTitle, Input, PageHeader, Select } from '@/components/ui/primitives';
 import { formatINR } from '@/lib/utils';
 
 export function BillingPage() {
-  const { invoices, companies, addInvoice, approveInvoice } = useErp();
+  const { invoices, companies, addInvoice, approveInvoice, deleteInvoice } = useErp();
   const [showAdd, setShowAdd] = useState(false);
   const [companyId, setCompanyId] = useState(companies[0]?.id ?? 'cmp-abc');
   const [period, setPeriod] = useState('Jan 2027');
@@ -25,14 +25,15 @@ export function BillingPage() {
         title="Billing & Client Invoices"
         description="Tax-compliant invoices retaining the exact pricing & approval rule version active when generated (invoices > ₹2.5L require Owner approval)."
         actions={
-          <Button variant="success" onClick={() => setShowAdd((s) => !s)}>
-            <Plus className="h-4 w-4" /> Generate Invoice
-          </Button>
+          <div className="flex gap-2 print:hidden">
+            <Button variant="outline" size="sm" onClick={() => window.print()}><Printer className="h-4 w-4" /> Print</Button>
+            <Button variant="success" onClick={() => setShowAdd((s) => !s)}><Plus className="h-4 w-4" /> Generate Invoice</Button>
+          </div>
         }
       />
 
       {showAdd && (
-        <Card className="mb-5">
+        <Card className="mb-5 print:hidden">
           <CardContent className="p-4">
             <form onSubmit={handleCreate} className="grid grid-cols-1 gap-3 sm:grid-cols-4">
               <Select value={companyId} onChange={(e) => setCompanyId(e.target.value)}>
@@ -54,7 +55,7 @@ export function BillingPage() {
         <CardContent className="overflow-x-auto p-4">
           <table className="w-full text-left text-sm">
             <thead className="border-b border-slate-200 text-xs uppercase text-slate-500">
-              <tr><th className="py-2.5">Invoice #</th><th>Company</th><th>Period</th><th>Total</th><th>Paid</th><th>Rule Ver</th><th>Status</th><th className="text-right">Action</th></tr>
+              <tr><th className="py-2.5">Invoice #</th><th>Company</th><th>Period</th><th>Total</th><th>Paid</th><th>Rule Ver</th><th>Status</th><th className="text-right print:hidden">Action</th></tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {invoices.map((inv) => (
@@ -66,10 +67,17 @@ export function BillingPage() {
                   <td className="font-semibold text-brand-green">{formatINR(inv.paidAmount)}</td>
                   <td><Badge variant="neutral">v{inv.ruleVersion}</Badge></td>
                   <td><Badge variant={inv.status === 'PAID' ? 'success' : inv.status === 'ISSUED' ? 'default' : 'warning'}>{inv.status}</Badge></td>
-                  <td className="text-right">
-                    {inv.status === 'PENDING_APPROVAL' && (
-                      <Button size="sm" variant="success" onClick={() => approveInvoice(inv.id)}>Approve</Button>
-                    )}
+                  <td className="text-right print:hidden">
+                    <div className="inline-flex items-center gap-1.5">
+                      {inv.status === 'PENDING_APPROVAL' && (
+                        <Button size="sm" variant="success" onClick={() => approveInvoice(inv.id)}>Approve</Button>
+                      )}
+                      {inv.status !== 'PAID' && (
+                        <Button size="icon" variant="ghost" onClick={() => deleteInvoice(inv.id)} aria-label="Delete invoice">
+                          <Trash2 className="h-3.5 w-3.5 text-red-500" />
+                        </Button>
+                      )}
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -118,7 +126,7 @@ export function PaymentsPage() {
 }
 
 export function ReportsPage() {
-  const { companies } = useErp();
+  const { companies, settings } = useErp();
   const chartData = companies.map((c) => ({
     company: c.code,
     Revenue: c.monthlyRevenue,
@@ -127,7 +135,7 @@ export function ReportsPage() {
   }));
   return (
     <div>
-      <PageHeader title="Profit & Loss & Executive Reports" description="Company-wise profitability, gross margin trends, and cost driver breakdowns." />
+      <PageHeader title={`${settings.brandName} — Profit & Loss Reports`} description="Company-wise profitability, gross margin trends, and cost driver breakdowns." />
       <Card>
         <CardHeader><CardTitle>Company-Wise Profitability (INR)</CardTitle></CardHeader>
         <CardContent className="h-80">
@@ -152,7 +160,7 @@ export function AuditLogsPage() {
   const { auditLogs } = useErp();
   return (
     <div>
-      <PageHeader title="Immutable Audit Trail" description="Traceability across business transactions, recipes, module toggles, config publishes, rollbacks, workflows, and AI proposals." />
+      <PageHeader title="Immutable Audit Trail" description="Traceability across business transactions, recipes, menus, module toggles, config publishes, rollbacks, workflows, and AI proposals." />
       <Card>
         <CardContent className="divide-y divide-slate-100 p-4 dark:divide-slate-800">
           {auditLogs.map((entry) => (
@@ -177,48 +185,90 @@ export function AuditLogsPage() {
 }
 
 export function SettingsPage() {
-  const { resetDemoData } = useErp();
+  const { settings, updateSettings, resetDemoData } = useErp();
+  const [form, setForm] = useState<PlatformSettings>(settings);
+  const [saved, setSaved] = useState(false);
+
+  const handleSave = (e: React.FormEvent) => {
+    e.preventDefault();
+    updateSettings(form);
+    setSaved(true);
+    setTimeout(() => setSaved(false), 3000);
+  };
+
   return (
-    <div>
+    <div className="space-y-5">
       <PageHeader
-        title="Platform & Provider Settings"
-        description="Configure swappable S3-compatible object storage, provider-independent AI adapters, persistence, and security guardrails."
+        title="Platform & Brand Settings"
+        description="Configure brand identity, swappable S3-compatible object storage, provider-independent AI adapters, and operational thresholds."
       />
-      <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+
+      {saved && (
+        <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-semibold text-emerald-800">
+          <CheckCircle2 className="h-4 w-4" /> Settings saved &amp; applied across the ERP!
+        </div>
+      )}
+
+      <form onSubmit={handleSave} className="grid grid-cols-1 gap-5 md:grid-cols-2">
+        <Card className="md:col-span-2">
+          <CardHeader><CardTitle>Brand Identity</CardTitle></CardHeader>
+          <CardContent className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-600">Application / Brand Name</label>
+              <Input value={form.brandName} onChange={(e) => setForm({ ...form, brandName: e.target.value })} />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-600">Tagline</label>
+              <Input value={form.tagline} onChange={(e) => setForm({ ...form, tagline: e.target.value })} />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-600">Default GST %</label>
+              <Input type="number" value={form.gstPercent} onChange={(e) => setForm({ ...form, gstPercent: Number(e.target.value) })} />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-600">Wastage Alert Threshold %</label>
+              <Input type="number" value={form.wastageAlertPct} onChange={(e) => setForm({ ...form, wastageAlertPct: Number(e.target.value) })} />
+            </div>
+          </CardContent>
+        </Card>
+
         <Card>
           <CardHeader><CardTitle className="flex items-center gap-2"><Cloud className="h-4 w-4 text-navy" /> Object Storage Provider (MediaService)</CardTitle></CardHeader>
-          <CardContent className="space-y-2 text-sm">
-            <p className="text-slate-600 dark:text-slate-300">Active adapter: <Badge variant="success">MINIO / S3-Compatible Ready</Badge></p>
-            <p className="text-xs text-slate-500">Supports AWS S3, Cloudflare R2, MinIO, and Supabase Storage. Binary images are never persisted in PostgreSQL.</p>
+          <CardContent className="space-y-3 text-sm">
+            <Select value={form.storageProvider} onChange={(e) => setForm({ ...form, storageProvider: e.target.value as PlatformSettings['storageProvider'] })}>
+              {(['MINIO', 'S3', 'CLOUDFLARE_R2', 'SUPABASE_STORAGE', 'LOCAL'] as const).map((p) => <option key={p}>{p}</option>)}
+            </Select>
+            <p className="text-xs text-slate-500">Binary images are never stored in PostgreSQL — only object storage metadata references.</p>
           </CardContent>
         </Card>
+
         <Card>
           <CardHeader><CardTitle className="flex items-center gap-2"><Sparkles className="h-4 w-4 text-violet-600" /> AI Intelligence Provider Adapter</CardTitle></CardHeader>
-          <CardContent className="space-y-2 text-sm">
-            <p className="text-slate-600 dark:text-slate-300">Active adapter: <Badge variant="purple">MOCK (Swappable: OpenAI / Gemini / Anthropic)</Badge></p>
-            <p className="text-xs text-slate-500">Human approval strictly enforced before publishing AI-generated workflows, configs, purchase orders, or images.</p>
+          <CardContent className="space-y-3 text-sm">
+            <Select value={form.aiProvider} onChange={(e) => setForm({ ...form, aiProvider: e.target.value as PlatformSettings['aiProvider'] })}>
+              {(['MOCK', 'OPENAI', 'GEMINI', 'ANTHROPIC'] as const).map((p) => <option key={p}>{p}</option>)}
+            </Select>
+            <p className="text-xs text-slate-500">Human approval strictly enforced before publishing AI-generated workflows, configs, POs, or images.</p>
           </CardContent>
         </Card>
-        <Card className="md:col-span-2">
-          <CardHeader><CardTitle className="flex items-center gap-2"><RotateCcw className="h-4 w-4 text-brand-orange" /> Local Interactive Storage</CardTitle></CardHeader>
-          <CardContent className="flex flex-wrap items-center justify-between gap-3 text-sm">
-            <p className="text-xs text-slate-600 dark:text-slate-300">
-              All recipes, dishes, menus, inventory changes, PRs, meal counts, invoices & configs auto-save in your browser so edits survive refresh.
-            </p>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => {
-                if (confirm('Reset all local edits back to default Annapoorna Catering seed data?')) {
-                  resetDemoData();
-                }
-              }}
-            >
-              <RotateCcw className="h-3.5 w-3.5" /> Reset Demo Data
-            </Button>
-          </CardContent>
-        </Card>
-      </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3 md:col-span-2">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => {
+              if (confirm('Reset all local edits back to default Rekha Caters seed data?')) {
+                resetDemoData();
+              }
+            }}
+          >
+            <RotateCcw className="h-3.5 w-3.5" /> Reset Demo Data
+          </Button>
+          <Button type="submit" variant="success">
+            <Save className="h-4 w-4" /> Save Settings
+          </Button>
+        </div>
+      </form>
     </div>
   );
 }

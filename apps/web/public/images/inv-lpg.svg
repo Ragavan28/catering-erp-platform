@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300">
+  <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#E2E8F0"/><stop offset="100%" stop-color="#CBD5E1"/></linearGradient></defs>
+  <rect width="400" height="300" fill="url(#g)"/>
+  <rect x="145" y="72" width="110" height="158" rx="34" fill="#DC2626" stroke="#991B1B" stroke-width="4"/>
+  <rect x="172" y="42" width="56" height="36" rx="6" fill="none" stroke="#991B1B" stroke-width="6"/>
+  <rect x="160" y="130" width="80" height="38" rx="6" fill="#FEE2E2"/>
+  <text x="200" y="155" text-anchor="middle" font-family="Inter,sans-serif" font-size="17" font-weight="800" fill="#991B1B">19 KG</text>
+  <path d="M200 22 C210 38, 206 46, 200 46 C194 46, 190 38, 200 22 Z" fill="#F59E0B"/>
+  <text x="200" y="274" text-anchor="middle" font-family="Inter,sans-serif" font-size="14" font-weight="700" fill="#0F2547">COMMERCIAL LPG CYLINDER</text>
+</svg>

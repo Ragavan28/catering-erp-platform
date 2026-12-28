@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   ReactFlow,
   Background,
@@ -12,10 +12,10 @@ import {
   type Node,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
-import type { WorkflowNodeType } from '@catering-erp/contracts';
-import { CheckCircle2, Play, RotateCcw, Save, ShieldCheck, AlertTriangle, Plus } from 'lucide-react';
+import type { SafeActionHandler, WorkflowGraphDTO, WorkflowNodeType } from '@catering-erp/contracts';
+import { CheckCircle2, Play, RotateCcw, Save, ShieldCheck, AlertTriangle, Plus, Trash2 } from 'lucide-react';
 import { useErp } from '@/data/erp-context';
-import { Badge, Button, Card, CardContent, CardHeader, CardTitle, Input, PageHeader } from '@/components/ui/primitives';
+import { Badge, Button, Card, CardContent, CardHeader, CardTitle, Input, PageHeader, Select } from '@/components/ui/primitives';
 
 const ALL_NODE_TYPES: Array<{ type: WorkflowNodeType; color: string; desc: string }> = [
   { type: 'START', color: '#16A34A', desc: 'Event/Manual trigger' },
@@ -33,52 +33,73 @@ const ALL_NODE_TYPES: Array<{ type: WorkflowNodeType; color: string; desc: strin
   { type: 'DATA_TRANSFORM', color: '#475569', desc: 'Declarative mapping' },
 ];
 
+const HANDLERS: SafeActionHandler[] = [
+  'CHECK_INVENTORY_STOCK',
+  'CALCULATE_RECIPE_DEMAND',
+  'CREATE_PURCHASE_REQUEST_DRAFT',
+  'CREATE_DRAFT_PURCHASE_INVOICE',
+  'CREATE_PRODUCTION_PLAN',
+  'GENERATE_INVOICE_DRAFT',
+  'SEND_NOTIFICATION',
+  'RECORD_AUDIT_NOTE',
+  'FLAG_CONTRACT_REVIEW',
+  'ESCALATE_WASTAGE_ALERT',
+];
+
 const colorFor = (type: string) => ALL_NODE_TYPES.find((t) => t.type === type)?.color ?? '#0F2547';
 
+function buildFlowNodes(graph: WorkflowGraphDTO): Node[] {
+  return graph.nodes.map((n) => ({
+    id: n.id,
+    position: n.position,
+    data: { label: `${n.type}: ${n.label}`, nodeType: n.type, rawLabel: n.label, actionHandler: n.config.actionHandler ?? '' },
+    style: {
+      background: '#FFFFFF',
+      border: `2px solid ${colorFor(n.type)}`,
+      borderRadius: '12px',
+      padding: '10px 14px',
+      fontSize: '12px',
+      fontWeight: 600,
+      color: '#0F2547',
+      boxShadow: '0 4px 14px -4px rgba(15,37,71,0.16)',
+      minWidth: 165,
+    },
+  }));
+}
+
+function buildFlowEdges(graph: WorkflowGraphDTO): Edge[] {
+  return graph.edges.map((e) => ({
+    id: e.id,
+    source: e.source,
+    target: e.target,
+    label: e.label,
+    animated: true,
+    style: { stroke: '#0F2547', strokeWidth: 2 },
+  }));
+}
+
 export function WorkflowDesignerPage() {
-  const { workflows, saveWorkflowVersion, rollbackWorkflow } = useErp();
-  const wf = workflows[0];
-  const latestGraph = wf.versions[wf.versions.length - 1].graph;
+  const { workflows, saveWorkflowVersion, rollbackWorkflow, createWorkflow } = useErp();
+  const [selectedWfCode, setSelectedWfCode] = useState(workflows[0]?.code ?? 'MEAL_TO_PRODUCTION');
+  const wf = workflows.find((w) => w.code === selectedWfCode) ?? workflows[0];
+  const latestVersionObj = wf.versions[wf.versions.length - 1];
+  const latestGraph = latestVersionObj.graph;
 
-  const initialNodes: Node[] = useMemo(
-    () =>
-      latestGraph.nodes.map((n) => ({
-        id: n.id,
-        position: n.position,
-        data: { label: `${n.type}: ${n.label}`, nodeType: n.type, rawLabel: n.label },
-        style: {
-          background: '#FFFFFF',
-          border: `2px solid ${colorFor(n.type)}`,
-          borderRadius: '12px',
-          padding: '10px 14px',
-          fontSize: '12px',
-          fontWeight: 600,
-          color: '#0F2547',
-          boxShadow: '0 4px 14px -4px rgba(15,37,71,0.16)',
-          minWidth: 165,
-        },
-      })),
-    [latestGraph],
-  );
-
-  const initialEdges: Edge[] = useMemo(
-    () =>
-      latestGraph.edges.map((e) => ({
-        id: e.id,
-        source: e.source,
-        target: e.target,
-        label: e.label,
-        animated: true,
-        style: { stroke: '#0F2547', strokeWidth: 2 },
-      })),
-    [latestGraph],
-  );
-
-  const [nodes, setNodes, onNodesChange] = useNodesState(initialNodes);
-  const [edges, setEdges, onEdgesChange] = useEdgesState(initialEdges);
+  const [nodes, setNodes, onNodesChange] = useNodesState(buildFlowNodes(latestGraph));
+  const [edges, setEdges, onEdgesChange] = useEdgesState(buildFlowEdges(latestGraph));
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [validationMsg, setValidationMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [simResult, setSimResult] = useState<string | null>(null);
+  const [showNewWf, setShowNewWf] = useState(false);
+  const [newWfName, setNewWfName] = useState('');
+  const [newWfTrigger, setNewWfTrigger] = useState('InvoiceGenerated.v1');
+
+  // Keep canvas synced whenever switching workflows or rolling back versions!
+  useEffect(() => {
+    setNodes(buildFlowNodes(latestGraph));
+    setEdges(buildFlowEdges(latestGraph));
+    setSelectedNodeId(null);
+  }, [wf.code, wf.versions.length]);
 
   const onConnect = useCallback(
     (connection: Connection) => setEdges((eds) => addEdge({ ...connection, animated: true, style: { stroke: '#0F2547', strokeWidth: 2 } }, eds)),
@@ -92,30 +113,35 @@ export function WorkflowDesignerPage() {
       {
         id,
         position: { x: 240 + (nds.length % 4) * 90, y: 120 + (nds.length % 3) * 80 },
-        data: { label: `${nodeType}: New Step`, nodeType, rawLabel: `New ${nodeType}` },
-        style: {
-          background: '#FFFFFF',
-          border: `2px solid ${colorFor(nodeType)}`,
-          borderRadius: '12px',
-          padding: '10px 14px',
-          fontSize: '12px',
-          fontWeight: 600,
-          color: '#0F2547',
-          minWidth: 165,
-        },
+        data: { label: `${nodeType}: New Step`, nodeType, rawLabel: `New ${nodeType}`, actionHandler: '' },
+        style: { background: '#FFFFFF', border: `2px solid ${colorFor(nodeType)}`, borderRadius: '12px', padding: '10px 14px', fontSize: '12px', fontWeight: 600, color: '#0F2547', minWidth: 165 },
       },
     ]);
   };
 
-  const toGraph = () => ({
+  const deleteSelectedNode = () => {
+    if (!selectedNodeId) return;
+    setNodes((nds) => nds.filter((n) => n.id !== selectedNodeId));
+    setEdges((eds) => eds.filter((e) => e.source !== selectedNodeId && e.target !== selectedNodeId));
+    setSelectedNodeId(null);
+  };
+
+  const toGraph = (): WorkflowGraphDTO => ({
     ...latestGraph,
-    nodes: nodes.map((n) => ({
-      id: n.id,
-      type: ((n.data as { nodeType?: WorkflowNodeType }).nodeType ?? 'ACTION') as WorkflowNodeType,
-      label: String((n.data as { rawLabel?: string }).rawLabel ?? n.data.label),
-      position: n.position,
-      config: { timeoutMs: 60000, onError: 'FAIL' as const },
-    })),
+    nodes: nodes.map((n) => {
+      const d = n.data as { nodeType?: WorkflowNodeType; rawLabel?: string; actionHandler?: string };
+      return {
+        id: n.id,
+        type: d.nodeType ?? 'ACTION',
+        label: String(d.rawLabel ?? n.data.label),
+        position: n.position,
+        config: {
+          timeoutMs: 60000,
+          onError: 'FAIL' as const,
+          ...(d.actionHandler ? { actionHandler: d.actionHandler as SafeActionHandler } : {}),
+        },
+      };
+    }),
     edges: edges.map((e) => ({
       id: e.id,
       source: e.source,
@@ -139,7 +165,16 @@ export function WorkflowDesignerPage() {
 
   const simulateRun = () => {
     if (!validateGraph()) return;
-    setSimResult(`Dry-run passed against v${wf.activeVersion} sandbox context (1,185 meals vs 1,050 contract → Draft PR → Manager Approval → Kitchen Plan).`);
+    setSimResult(`Dry-run passed against "${wf.code}" v${wf.activeVersion} sandbox context.`);
+  };
+
+  const handleCreateWorkflow = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newWfName.trim()) return;
+    const code = createWorkflow(newWfName.trim(), newWfTrigger);
+    setSelectedWfCode(code);
+    setNewWfName('');
+    setShowNewWf(false);
   };
 
   const selectedNode = nodes.find((n) => n.id === selectedNodeId);
@@ -148,18 +183,16 @@ export function WorkflowDesignerPage() {
     <div>
       <PageHeader
         title="Visual Workflow Designer"
-        description="React Flow drag-and-drop DAG builder supporting 13 safe node types, immutable published versions, running-instance pinning, and rollback."
+        description="React Flow drag-and-drop DAG builder supporting 13 safe node types, immutable published versions, live rollback sync, and dry-run testing."
         actions={
           <>
-            <Button size="sm" variant="outline" onClick={validateGraph}>
-              <ShieldCheck className="h-4 w-4" /> Validate DAG
-            </Button>
-            <Button size="sm" variant="outline" onClick={simulateRun}>
-              <Play className="h-4 w-4" /> Dry-Run Test
-            </Button>
-            <Button size="sm" variant="outline" onClick={() => saveWorkflowVersion(wf.code, toGraph(), false)}>
-              <Save className="h-4 w-4" /> Save Draft
-            </Button>
+            <Select value={wf.code} onChange={(e) => setSelectedWfCode(e.target.value)} className="w-56">
+              {workflows.map((w) => <option key={w.code} value={w.code}>{w.code} (v{w.activeVersion})</option>)}
+            </Select>
+            <Button size="sm" variant="outline" onClick={() => setShowNewWf((s) => !s)}><Plus className="h-4 w-4" /> New</Button>
+            <Button size="sm" variant="outline" onClick={validateGraph}><ShieldCheck className="h-4 w-4" /> Validate</Button>
+            <Button size="sm" variant="outline" onClick={simulateRun}><Play className="h-4 w-4" /> Dry-Run</Button>
+            <Button size="sm" variant="outline" onClick={() => saveWorkflowVersion(wf.code, toGraph(), false)}><Save className="h-4 w-4" /> Save Draft</Button>
             <Button
               size="sm"
               variant="success"
@@ -173,39 +206,41 @@ export function WorkflowDesignerPage() {
         }
       />
 
+      {showNewWf && (
+        <Card className="mb-4">
+          <CardContent className="p-4">
+            <form onSubmit={handleCreateWorkflow} className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <Input value={newWfName} onChange={(e) => setNewWfName(e.target.value)} placeholder="Workflow Name (e.g. High Value Invoice Flow)" required />
+              <Select value={newWfTrigger} onChange={(e) => setNewWfTrigger(e.target.value)}>
+                {['MealCountApproved.v1', 'InvoiceGenerated.v1', 'InventoryStockLow.v1', 'ContractExpired.v1', 'FoodWastageRecorded.v1'].map((ev) => (
+                  <option key={ev}>{ev}</option>
+                ))}
+              </Select>
+              <div className="flex gap-2">
+                <Button type="submit" size="sm" variant="success">Create Workflow</Button>
+                <Button type="button" size="sm" variant="outline" onClick={() => setShowNewWf(false)}>Cancel</Button>
+              </div>
+            </form>
+          </CardContent>
+        </Card>
+      )}
+
       {validationMsg && (
-        <div
-          className={`mb-4 flex items-center gap-2 rounded-xl border px-4 py-2.5 text-xs font-medium ${
-            validationMsg.ok
-              ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-              : 'border-orange-200 bg-orange-50 text-orange-800'
-          }`}
-        >
+        <div className={`mb-4 flex items-center gap-2 rounded-xl border px-4 py-2.5 text-xs font-medium ${validationMsg.ok ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-orange-200 bg-orange-50 text-orange-800'}`}>
           {validationMsg.ok ? <CheckCircle2 className="h-4 w-4" /> : <AlertTriangle className="h-4 w-4" />}
           {validationMsg.text}
         </div>
       )}
 
-      {simResult && (
-        <div className="mb-4 rounded-xl border border-sky-200 bg-sky-50 px-4 py-2.5 text-xs font-medium text-sky-900">
-          {simResult}
-        </div>
-      )}
+      {simResult && <div className="mb-4 rounded-xl border border-sky-200 bg-sky-50 px-4 py-2.5 text-xs font-medium text-sky-900">{simResult}</div>}
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        {/* Node Palette (All 13 Types) */}
         <Card className="lg:col-span-2">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-xs uppercase tracking-wider text-slate-500">Node Palette (13)</CardTitle>
-          </CardHeader>
-          <CardContent className="max-h-[540px] space-y-1.5 overflow-y-auto custom-scrollbar">
+          <CardHeader className="pb-2"><CardTitle className="text-xs uppercase tracking-wider text-slate-500">Node Palette (13)</CardTitle></CardHeader>
+          <CardContent className="custom-scrollbar max-h-[540px] space-y-1.5 overflow-y-auto">
             {ALL_NODE_TYPES.map((nt) => (
-              <button
-                key={nt.type}
-                onClick={() => addNode(nt.type)}
-                className="flex w-full items-center justify-between rounded-lg border border-slate-200 px-2.5 py-2 text-left transition hover:border-navy-600 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800"
-              >
-                <div className="flex items-center gap-2 min-w-0">
+              <button key={nt.type} onClick={() => addNode(nt.type)} className="flex w-full items-center justify-between rounded-lg border border-slate-200 px-2.5 py-2 text-left transition hover:border-navy-600 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800">
+                <div className="flex min-w-0 items-center gap-2">
                   <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: nt.color }} />
                   <div className="min-w-0">
                     <p className="truncate text-[11px] font-semibold text-slate-900 dark:text-white">{nt.type}</p>
@@ -218,7 +253,6 @@ export function WorkflowDesignerPage() {
           </CardContent>
         </Card>
 
-        {/* React Flow Canvas */}
         <Card className="overflow-hidden lg:col-span-7">
           <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50/70 px-4 py-2 text-xs dark:border-slate-800 dark:bg-slate-800/40">
             <span className="font-semibold text-slate-800 dark:text-white">{wf.name}</span>
@@ -228,15 +262,7 @@ export function WorkflowDesignerPage() {
             </div>
           </div>
           <div className="h-[520px] w-full">
-            <ReactFlow
-              nodes={nodes}
-              edges={edges}
-              onNodesChange={onNodesChange}
-              onEdgesChange={onEdgesChange}
-              onConnect={onConnect}
-              onNodeClick={(_evt, node) => setSelectedNodeId(node.id)}
-              fitView
-            >
+            <ReactFlow nodes={nodes} edges={edges} onNodesChange={onNodesChange} onEdgesChange={onEdgesChange} onConnect={onConnect} onNodeClick={(_evt, node) => setSelectedNodeId(node.id)} fitView>
               <Background gap={16} size={1} />
               <Controls />
               <MiniMap />
@@ -244,12 +270,9 @@ export function WorkflowDesignerPage() {
           </div>
         </Card>
 
-        {/* Inspector & Version History */}
         <div className="space-y-4 lg:col-span-3">
           <Card>
-            <CardHeader>
-              <CardTitle className="text-sm">Node Inspector</CardTitle>
-            </CardHeader>
+            <CardHeader><CardTitle className="text-sm">Node Inspector</CardTitle></CardHeader>
             <CardContent className="space-y-3 text-xs">
               {selectedNode ? (
                 <>
@@ -260,33 +283,37 @@ export function WorkflowDesignerPage() {
                       onChange={(e) => {
                         const val = e.target.value;
                         const nodeType = (selectedNode.data as { nodeType?: string }).nodeType ?? 'ACTION';
-                        setNodes((nds) =>
-                          nds.map((n) =>
-                            n.id === selectedNode.id
-                              ? { ...n, data: { ...n.data, rawLabel: val, label: `${nodeType}: ${val}` } }
-                              : n,
-                          ),
-                        );
+                        setNodes((nds) => nds.map((n) => (n.id === selectedNode.id ? { ...n, data: { ...n.data, rawLabel: val, label: `${nodeType}: ${val}` } } : n)));
                       }}
                     />
                   </div>
-                  <p className="text-slate-500">
-                    Type: <strong className="text-slate-800 dark:text-slate-200">{String((selectedNode.data as { nodeType?: string }).nodeType)}</strong>
-                  </p>
-                  <p className="rounded-lg bg-slate-50 p-2 text-[11px] text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                    Safe Runtime Guarantee: Executes predefined handlers only. Custom JS/SQL is blocked.
-                  </p>
+                  {(selectedNode.data as { nodeType?: string }).nodeType === 'ACTION' && (
+                    <div>
+                      <label className="mb-1 block font-medium text-slate-500">Safe Action Handler</label>
+                      <Select
+                        value={String((selectedNode.data as { actionHandler?: string }).actionHandler ?? '')}
+                        onChange={(e) => {
+                          const handler = e.target.value;
+                          setNodes((nds) => nds.map((n) => (n.id === selectedNode.id ? { ...n, data: { ...n.data, actionHandler: handler } } : n)));
+                        }}
+                      >
+                        <option value="">Select handler...</option>
+                        {HANDLERS.map((h) => <option key={h} value={h}>{h}</option>)}
+                      </Select>
+                    </div>
+                  )}
+                  <Button size="sm" variant="danger" className="w-full" onClick={deleteSelectedNode}>
+                    <Trash2 className="h-3.5 w-3.5" /> Delete Node
+                  </Button>
                 </>
               ) : (
-                <p className="text-slate-500">Click any node on the canvas to inspect or rename its label.</p>
+                <p className="text-slate-500">Click any node on the canvas to edit its label, assign a safe action handler, or remove it.</p>
               )}
             </CardContent>
           </Card>
 
           <Card>
-            <CardHeader>
-              <CardTitle className="text-sm">Immutable Version History</CardTitle>
-            </CardHeader>
+            <CardHeader><CardTitle className="text-sm">Immutable Version History</CardTitle></CardHeader>
             <CardContent className="space-y-2">
               {[...wf.versions].reverse().map((v) => (
                 <div key={v.version} className="flex items-center justify-between rounded-lg border border-slate-200 p-2.5 text-xs dark:border-slate-700">
@@ -295,15 +322,9 @@ export function WorkflowDesignerPage() {
                     <p className="text-[10px] text-slate-500">{v.createdAt}</p>
                   </div>
                   <div className="flex items-center gap-1.5">
-                    <Badge variant={v.status === 'PUBLISHED' ? 'success' : v.status === 'DRAFT' ? 'warning' : 'neutral'}>
-                      {v.status}
-                    </Badge>
+                    <Badge variant={v.status === 'PUBLISHED' ? 'success' : v.status === 'DRAFT' ? 'warning' : 'neutral'}>{v.status}</Badge>
                     {v.status === 'SUPERSEDED' && (
-                      <button
-                        onClick={() => rollbackWorkflow(wf.code, v.version)}
-                        className="rounded p-1 text-navy hover:bg-slate-100"
-                        title={`Rollback to v${v.version}`}
-                      >
+                      <button onClick={() => rollbackWorkflow(wf.code, v.version)} className="rounded p-1 text-navy hover:bg-slate-100" title={`Rollback to v${v.version}`}>
                         <RotateCcw className="h-3.5 w-3.5" />
                       </button>
                     )}

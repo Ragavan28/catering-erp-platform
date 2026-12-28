@@ -36,7 +36,7 @@ const MEAL_TREND_DATA = [
 ];
 
 export function DashboardPage() {
-  const { companies, foodItems, inventory, invoices, mealCounts, workflows, uiLayout } = useErp();
+  const { companies, foodItems, inventory, invoices, mealCounts, workflows, uiLayout, settings } = useErp();
 
   const totalRevenue = invoices.reduce((s, i) => s + i.totalAmount, 0);
   const totalFoodCost = companies.reduce((s, c) => s + c.monthlyFoodCost, 0);
@@ -55,79 +55,87 @@ export function DashboardPage() {
     .filter((w) => w.visible)
     .sort((a, b) => a.order - b.order);
 
+  const pendingApprovals = mealCounts.filter((m) => m.status === 'PENDING_APPROVAL').length;
+
   const renderWidget = (type: string) => {
     switch (type) {
       case 'KPI_REVENUE':
         return (
-          <Card key={type} className="border-l-4 border-l-navy">
-            <CardContent className="p-5">
-              <div className="flex items-start justify-between">
-                <div>
-                  <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Monthly Revenue</p>
-                  <p className="mt-1.5 text-2xl font-bold text-slate-900 dark:text-white">{formatINR(totalRevenue)}</p>
+          <Link key={type} to="/billing" className="block">
+            <Card className="h-full border-l-4 border-l-navy transition hover:-translate-y-0.5 hover:shadow-elevated">
+              <CardContent className="p-5">
+                <div className="flex items-start justify-between">
+                  <div>
+                    <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Monthly Revenue</p>
+                    <p className="mt-1.5 text-2xl font-bold text-slate-900 dark:text-white">{formatINR(totalRevenue)}</p>
+                  </div>
+                  <div className="rounded-xl bg-navy-50 p-2.5 text-navy dark:bg-navy-800 dark:text-sky-200">
+                    <TrendingUp className="h-5 w-5" />
+                  </div>
                 </div>
-                <div className="rounded-xl bg-navy-50 p-2.5 text-navy dark:bg-navy-800 dark:text-sky-200">
-                  <TrendingUp className="h-5 w-5" />
-                </div>
-              </div>
-              <p className="mt-3 text-xs text-emerald-600 font-medium">+11.4% vs last month · 3 active clients</p>
-            </CardContent>
-          </Card>
+                <p className="mt-3 text-xs font-medium text-emerald-600">+11.4% vs last month · {companies.length} active clients</p>
+              </CardContent>
+            </Card>
+          </Link>
         );
       case 'KPI_PROFIT':
         return (
-          <Card key={type} className="border-l-4 border-l-brand-green">
-            <CardContent className="p-5">
-              <div className="flex items-start justify-between">
-                <div>
-                  <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Estimated Net Profit</p>
-                  <p className="mt-1.5 text-2xl font-bold text-slate-900 dark:text-white">{formatINR(estNetProfit)}</p>
+          <Link key={type} to="/reports" className="block">
+            <Card className="h-full border-l-4 border-l-brand-green transition hover:-translate-y-0.5 hover:shadow-elevated">
+              <CardContent className="p-5">
+                <div className="flex items-start justify-between">
+                  <div>
+                    <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Estimated Net Profit</p>
+                    <p className="mt-1.5 text-2xl font-bold text-slate-900 dark:text-white">{formatINR(estNetProfit)}</p>
+                  </div>
+                  <div className="rounded-xl bg-emerald-50 p-2.5 text-brand-green dark:bg-emerald-950/60">
+                    <TrendingUp className="h-5 w-5" />
+                  </div>
                 </div>
-                <div className="rounded-xl bg-emerald-50 p-2.5 text-brand-green dark:bg-emerald-950/60">
-                  <TrendingUp className="h-5 w-5" />
-                </div>
-              </div>
-              <p className="mt-3 text-xs font-medium text-emerald-600">{marginPct}% net margin after labor & LPG</p>
-            </CardContent>
-          </Card>
+                <p className="mt-3 text-xs font-medium text-emerald-600">{marginPct}% net margin after labor &amp; LPG</p>
+              </CardContent>
+            </Card>
+          </Link>
         );
       case 'KPI_MEAL_COUNT':
         return (
-          <Card key={type} className="border-l-4 border-l-sky-600">
-            <CardContent className="p-5">
-              <div className="flex items-start justify-between">
-                <div>
-                  <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Tracked Meals Today</p>
-                  <p className="mt-1.5 text-2xl font-bold text-slate-900 dark:text-white">{formatNumber(todayMeals)}</p>
+          <Link key={type} to="/meal-planning" className="block">
+            <Card className="h-full border-l-4 border-l-sky-600 transition hover:-translate-y-0.5 hover:shadow-elevated">
+              <CardContent className="p-5">
+                <div className="flex items-start justify-between">
+                  <div>
+                    <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Tracked Meals Today</p>
+                    <p className="mt-1.5 text-2xl font-bold text-slate-900 dark:text-white">{formatNumber(todayMeals)}</p>
+                  </div>
+                  <div className="rounded-xl bg-sky-50 p-2.5 text-sky-700 dark:bg-sky-950/60">
+                    <Utensils className="h-5 w-5" />
+                  </div>
                 </div>
-                <div className="rounded-xl bg-sky-50 p-2.5 text-sky-700 dark:bg-sky-950/60">
-                  <Utensils className="h-5 w-5" />
-                </div>
-              </div>
-              <p className="mt-3 text-xs text-slate-500">
-                {mealCounts.filter((m) => m.status === 'PENDING_APPROVAL').length} overage count awaiting approval
-              </p>
-            </CardContent>
-          </Card>
+                <p className="mt-3 text-xs text-slate-500">{pendingApprovals} overage count awaiting approval</p>
+              </CardContent>
+            </Card>
+          </Link>
         );
       case 'KPI_PENDING_INVOICES':
         return (
-          <Card key={type} className="border-l-4 border-l-brand-orange">
-            <CardContent className="p-5">
-              <div className="flex items-start justify-between">
-                <div>
-                  <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Pending Collections</p>
-                  <p className="mt-1.5 text-2xl font-bold text-slate-900 dark:text-white">{formatINR(pendingReceivables)}</p>
+          <Link key={type} to="/payments" className="block">
+            <Card className="h-full border-l-4 border-l-brand-orange transition hover:-translate-y-0.5 hover:shadow-elevated">
+              <CardContent className="p-5">
+                <div className="flex items-start justify-between">
+                  <div>
+                    <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Pending Collections</p>
+                    <p className="mt-1.5 text-2xl font-bold text-slate-900 dark:text-white">{formatINR(pendingReceivables)}</p>
+                  </div>
+                  <div className="rounded-xl bg-orange-50 p-2.5 text-brand-orange dark:bg-orange-950/60">
+                    <Wallet className="h-5 w-5" />
+                  </div>
                 </div>
-                <div className="rounded-xl bg-orange-50 p-2.5 text-brand-orange dark:bg-orange-950/60">
-                  <Wallet className="h-5 w-5" />
-                </div>
-              </div>
-              <p className="mt-3 text-xs font-medium text-brand-orange">
-                {invoices.filter((i) => i.status !== 'PAID').length} open invoices across tenants
-              </p>
-            </CardContent>
-          </Card>
+                <p className="mt-3 text-xs font-medium text-brand-orange">
+                  {invoices.filter((i) => i.status !== 'PAID').length} open invoices across clients
+                </p>
+              </CardContent>
+            </Card>
+          </Link>
         );
       case 'CHART_MEAL_TREND':
         return (
@@ -238,7 +246,7 @@ export function DashboardPage() {
                   <Sparkles className="h-3.5 w-3.5 text-emerald-300" /> AI Copilot
                 </div>
                 <p className="mt-3 text-sm font-semibold leading-snug">
-                  XYZ Manufacturing lunch demand is trending +12.9% above contract baseline.
+                  {lowStock.length} ingredients are low in stock &amp; {pendingApprovals} meal count overages need approval.
                 </p>
                 <p className="mt-1.5 text-xs text-sky-100/80">
                   Auto-drafted shortage PR awaits manager review. AI cannot approve orders without authorization.
@@ -265,8 +273,8 @@ export function DashboardPage() {
   return (
     <div>
       <PageHeader
-        title="Executive Catering Dashboard"
-        description="Real-time overview of menus, meal counts, kitchen shortages, client profitability, and governed workflows."
+        title={`${settings.brandName} — Executive Dashboard`}
+        description="Real-time overview of weekly timetables, meal counts, grocery shortages, client profitability, and governed workflows."
         actions={
           <>
             <Link to="/config-studio">

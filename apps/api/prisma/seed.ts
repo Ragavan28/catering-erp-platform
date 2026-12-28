@@ -4,14 +4,14 @@ import bcrypt from 'bcryptjs';
 const prisma = new PrismaClient();
 
 async function main() {
-  console.log('Seeding AI-Powered Modular Catering ERP...');
+  console.log('Seeding Rekha Caters AI-Powered Modular Catering ERP...');
 
   const tenant = await prisma.tenant.upsert({
-    where: { code: 'ACME-CATERING' },
-    update: {},
+    where: { code: 'REKHA-CATERS' },
+    update: { name: 'Rekha Caters Enterprise Pvt Ltd' },
     create: {
-      code: 'ACME-CATERING',
-      name: 'Annapoorna Enterprise Catering Pvt Ltd',
+      code: 'REKHA-CATERS',
+      name: 'Rekha Caters Enterprise Pvt Ltd',
       currency: 'INR',
       timezone: 'Asia/Kolkata',
       settings: {
@@ -37,12 +37,12 @@ async function main() {
 
   const adminPassword = await bcrypt.hash('Admin@123', 10);
   const owner = await prisma.user.upsert({
-    where: { tenantId_email: { tenantId: tenant.id, email: 'owner@annapoorna-erp.com' } },
+    where: { tenantId_email: { tenantId: tenant.id, email: 'owner@rekhacaters.com' } },
     update: {},
     create: {
       tenantId: tenant.id,
-      email: 'owner@annapoorna-erp.com',
-      name: 'Rajesh Kumar',
+      email: 'owner@rekhacaters.com',
+      name: 'Rekha Sundaram',
       passwordHash: adminPassword,
       isActive: true,
     },

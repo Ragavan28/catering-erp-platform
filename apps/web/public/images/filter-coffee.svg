@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300">
+  <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#FEF3C7"/><stop offset="100%" stop-color="#FDE68A"/></linearGradient></defs>
+  <rect width="400" height="300" fill="url(#g)"/>
+  <!-- Steam -->
+  <path d="M180 84 Q172 64 184 48 M204 82 Q196 58 208 42 M226 86 Q218 66 228 52" fill="none" stroke="#92400E" stroke-width="3" stroke-linecap="round" opacity="0.45"/>
+  <!-- Brass davara -->
+  <path d="M126 196 C126 238, 274 238, 274 196 Z" fill="#D97706" stroke="#92400E" stroke-width="3"/>
+  <ellipse cx="200" cy="196" rx="74" ry="16" fill="#FBBF24"/>
+  <!-- Tumbler -->
+  <path d="M158 106 L242 106 L232 198 L168 198 Z" fill="#F59E0B" stroke="#92400E" stroke-width="3"/>
+  <ellipse cx="200" cy="106" rx="42" ry="11" fill="#78350F"/>
+  <ellipse cx="200" cy="108" rx="34" ry="8" fill="#FEF3C7"/>
+  <text x="200" y="274" text-anchor="middle" font-family="Inter,sans-serif" font-size="14" font-weight="700" fill="#78350F">FILTER COFFEE &amp; MASALA TEA</text>
+</svg>

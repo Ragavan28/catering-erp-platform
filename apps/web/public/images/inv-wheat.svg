@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300">
+  <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#FEF3C7"/><stop offset="100%" stop-color="#D6D3D1"/></linearGradient></defs>
+  <rect width="400" height="300" fill="url(#g)"/>
+  <path d="M125 85 C140 60, 260 60, 275 85 L292 225 C250 240, 150 240, 108 225 Z" fill="#D97706" opacity="0.25" stroke="#92400E" stroke-width="4"/>
+  <path d="M136 90 Q200 48 264 90 Q200 112 136 90 Z" fill="#FFFBEB"/>
+  <text x="200" y="170" text-anchor="middle" font-family="Inter,sans-serif" font-size="22" font-weight="800" fill="#78350F">ATTA</text>
+  <text x="200" y="274" text-anchor="middle" font-family="Inter,sans-serif" font-size="14" font-weight="700" fill="#78350F">CHAKKI WHEAT FLOUR</text>
+</svg>

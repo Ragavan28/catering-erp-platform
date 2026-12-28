@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300">
+  <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#FEF3C7"/><stop offset="100%" stop-color="#FDE68A"/></linearGradient></defs>
+  <rect width="400" height="300" fill="url(#g)"/>
+  <ellipse cx="200" cy="235" rx="120" ry="22" fill="#D97706" opacity="0.22"/>
+  <path d="M95 160 C95 230, 305 230, 305 160 Z" fill="#92400E"/>
+  <ellipse cx="200" cy="158" rx="105" ry="30" fill="#B45309"/>
+  <path d="M110 155 Q200 72 290 155 Q200 185 110 155 Z" fill="#FFFBEB"/>
+  <g fill="#FEF9C3" stroke="#E5E7EB" stroke-width="0.6">
+    <ellipse cx="165" cy="135" rx="8" ry="3.2" transform="rotate(-20 165 135)"/>
+    <ellipse cx="195" cy="118" rx="8" ry="3.2" transform="rotate(15 195 118)"/>
+    <ellipse cx="228" cy="130" rx="8" ry="3.2" transform="rotate(-10 228 130)"/>
+    <ellipse cx="182" cy="148" rx="8" ry="3.2" transform="rotate(28 182 148)"/>
+    <ellipse cx="215" cy="148" rx="8" ry="3.2" transform="rotate(-22 215 148)"/>
+  </g>
+  <text x="200" y="274" text-anchor="middle" font-family="Inter,sans-serif" font-size="14" font-weight="700" fill="#78350F">SONA MASOORI RICE</text>
+</svg>
