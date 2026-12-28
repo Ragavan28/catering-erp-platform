@@ -1,6 +1,7 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import type { MealType } from '@catering-erp/contracts';
-import { GripVertical, Plus, X, CheckCircle2, ImagePlus, Sparkles } from 'lucide-react';
+import { GripVertical, Plus, X, CheckCircle2, ImagePlus, Sparkles, BookOpen, Trash2 } from 'lucide-react';
 import { useErp } from '@/data/erp-context';
 import { Badge, Button, Card, CardContent, CardHeader, CardTitle, Input, PageHeader, Select } from '@/components/ui/primitives';
 import { SmartMediaImage } from '@/components/media/SmartMediaImage';
@@ -8,7 +9,7 @@ import { SmartMediaImage } from '@/components/media/SmartMediaImage';
 const MEAL_SLOTS: MealType[] = ['BREAKFAST', 'LUNCH', 'DINNER', 'SNACKS'];
 
 export function MenusPage() {
-  const { companies, foodItems, menus, assignFoodToMenu, removeFoodFromMenu, publishCompanyMenus, addFoodItem } = useErp();
+  const { companies, foodItems, menus, assignFoodToMenu, removeFoodFromMenu, publishCompanyMenus, addFoodItem, toggleFoodAvailability, deleteFoodItem } = useErp();
   const [selectedCompanyId, setSelectedCompanyId] = useState(companies[0]?.id ?? 'cmp-abc');
   const [tab, setTab] = useState<'PLANNER' | 'CATALOG'>('PLANNER');
   const [dietFilter, setDietFilter] = useState<'ALL' | 'VEG' | 'NON_VEG'>('ALL');
@@ -241,10 +242,30 @@ export function MenusPage() {
                   <p className="text-sm font-bold text-navy dark:text-sky-300">₹{item.basePrice}</p>
                 </div>
                 <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-2.5 text-[11px] dark:border-slate-800">
-                  <Badge variant={item.hasRecipe ? 'success' : 'warning'}>
-                    {item.hasRecipe ? 'Recipe Linked' : 'No Recipe'}
-                  </Badge>
-                  <span className="font-medium text-emerald-600">{item.isAvailable ? 'Available' : 'Paused'}</span>
+                  <Link
+                    to={`/recipes?foodId=${item.id}`}
+                    className="inline-flex items-center gap-1 font-semibold text-navy hover:underline dark:text-sky-300"
+                  >
+                    <BookOpen className="h-3.5 w-3.5" />
+                    {item.hasRecipe ? 'View Recipe' : '+ Add Recipe'}
+                  </Link>
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={() => toggleFoodAvailability(item.id)}
+                      className={`font-medium ${item.isAvailable ? 'text-emerald-600' : 'text-slate-400'}`}
+                    >
+                      {item.isAvailable ? 'Available' : 'Paused'}
+                    </button>
+                    <button
+                      onClick={() => {
+                        if (confirm(`Delete dish "${item.name}"?`)) deleteFoodItem(item.id);
+                      }}
+                      className="text-slate-400 hover:text-red-500"
+                      aria-label={`Delete ${item.name}`}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
                 </div>
               </CardContent>
             </Card>

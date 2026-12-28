@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { Router, type Request, type Response, type NextFunction } from 'express';
+import { z } from 'zod';
 import {
   aiQueryRequestSchema,
   createCompanySchema,
@@ -300,6 +301,98 @@ export function createApiRouter(c: AppContainer): Router {
   });
   router.get('/recipes', guard('recipe-management'), requirePermission('recipe-management:read'), (_req, res) => {
     ok(res, c.erp.recipes);
+  });
+  router.get('/recipes/:id/scale', guard('recipe-management'), requirePermission('recipe-management:read'), (req, res) => {
+    const servings = Math.max(1, Number(req.query.servings ?? 100));
+    const result = c.erp.scaleRecipe(req.params.id, servings);
+    if (!result) throw AppError.notFound('Recipe', req.params.id);
+    ok(res, result);
+  });
+  router.post(
+    '/recipes',
+    guard('recipe-management'),
+    requirePermission('recipe-management:write'),
+    asyncHandler(async (req, res) => {
+      const schema = z.object({
+        foodItemId: z.string().min(1),
+        name: z.string().min(2).max(160),
+        status: z.enum(['DRAFT', 'PUBLISHED']).default('PUBLISHED'),
+        yieldServings: z.coerce.number().int().positive().default(100),
+        prepTimeMinutes: z.coerce.number().int().nonnegative().default(30),
+        cookTimeMinutes: z.coerce.number().int().nonnegative().default(45),
+        kitchenStation: z.string().default('HOT_KITCHEN'),
+        targetFoodCostPct: z.coerce.number().min(5).max(90).default(35),
+        allergens: z.array(z.string()).default([]),
+        chefNotes: z.string().default(''),
+        instructions: z.array(z.string()).default([]),
+        items: z
+          .array(
+            z.object({
+              inventoryItemId: z.string().min(1),
+              quantityPerYield: z.coerce.number().positive(),
+              unit: z.string().default('kg'),
+              wastageBufferPercent: z.coerce.number().min(0).max(50).default(5),
+            }),
+          )
+          .min(1),
+      });
+      const body = schema.parse(req.body);
+      const items = body.items.map((it) => {
+        const inv = c.erp.inventory.find((x) => x.id === it.inventoryItemId);
+        return { ...it, itemName: inv?.name ?? it.inventoryItemId };
+      });
+      const created = c.erp.addRecipe({ ...body, items });
+      c.audit.record({ actor: req.actor, moduleId: 'recipe-management', entityType: 'Recipe', entityId: created.id, action: 'CREATE', afterState: created });
+      await c.eventBus.publish({
+        eventType: 'RecipePublished.v1',
+        sourceModule: 'recipe-management',
+        tenantId: req.actor!.tenantId,
+        idempotencyKey: `rcp-pub-${created.id}-v${created.version}`,
+        payload: { recipeId: created.id, foodItemId: created.foodItemId, version: created.version },
+      });
+      ok(res, created, undefined, 201);
+    }),
+  );
+  router.put('/recipes/:id', guard('recipe-management'), requirePermission('recipe-management:write'), (req, res) => {
+    const schema = z.object({
+      foodItemId: z.string().min(1).optional(),
+      name: z.string().min(2).max(160).optional(),
+      status: z.enum(['DRAFT', 'PUBLISHED']).optional(),
+      yieldServings: z.coerce.number().int().positive().optional(),
+      prepTimeMinutes: z.coerce.number().int().nonnegative().optional(),
+      cookTimeMinutes: z.coerce.number().int().nonnegative().optional(),
+      kitchenStation: z.string().optional(),
+      targetFoodCostPct: z.coerce.number().min(5).max(90).optional(),
+      allergens: z.array(z.string()).optional(),
+      chefNotes: z.string().optional(),
+      instructions: z.array(z.string()).optional(),
+      items: z
+        .array(
+          z.object({
+            inventoryItemId: z.string().min(1),
+            quantityPerYield: z.coerce.number().positive(),
+            unit: z.string().default('kg'),
+            wastageBufferPercent: z.coerce.number().min(0).max(50).default(5),
+          }),
+        )
+        .min(1)
+        .optional(),
+    });
+    const { items: rawItems, ...restBody } = schema.parse(req.body);
+    const items = rawItems?.map((it) => {
+      const inv = c.erp.inventory.find((x) => x.id === it.inventoryItemId);
+      return { ...it, itemName: inv?.name ?? it.inventoryItemId };
+    });
+    const updated = c.erp.updateRecipe(req.params.id, { ...restBody, ...(items ? { items } : {}) });
+    if (!updated) throw AppError.notFound('Recipe', req.params.id);
+    c.audit.record({ actor: req.actor, moduleId: 'recipe-management', entityType: 'Recipe', entityId: updated.id, action: 'UPDATE', afterState: updated });
+    ok(res, updated);
+  });
+  router.delete('/recipes/:id', guard('recipe-management'), requirePermission('recipe-management:write'), (req, res) => {
+    const removed = c.erp.deleteRecipe(req.params.id);
+    if (!removed) throw AppError.notFound('Recipe', req.params.id);
+    c.audit.record({ actor: req.actor, moduleId: 'recipe-management', entityType: 'Recipe', entityId: removed.id, action: 'DELETE', beforeState: removed });
+    ok(res, removed);
   });
   router.get('/menus', guard('menu-management'), requirePermission('menu-management:read'), (_req, res) => {
     ok(res, c.erp.menus);

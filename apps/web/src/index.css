@@ -23,3 +23,9 @@
 .custom-scrollbar::-webkit-scrollbar-track {
   background: transparent;
 }
+
+@media print {
+  body {
+    background: #ffffff !important;
+  }
+}

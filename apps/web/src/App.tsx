@@ -9,6 +9,7 @@ import { WorkflowDesignerPage } from '@/pages/WorkflowDesignerPage';
 import { ConfigStudioPage } from '@/pages/ConfigStudioPage';
 import { ModuleRegistryPage } from '@/pages/ModuleRegistryPage';
 import { AIAssistantPage } from '@/pages/AIAssistantPage';
+import { RecipesPage } from '@/pages/RecipesPage';
 import {
   EmployeesPage,
   ExpensesPage,
@@ -16,7 +17,6 @@ import {
   KitchenPage,
   MealPlanningPage,
   PurchasePage,
-  RecipesPage,
 } from '@/pages/OperationsPages';
 import {
   AuditLogsPage,
