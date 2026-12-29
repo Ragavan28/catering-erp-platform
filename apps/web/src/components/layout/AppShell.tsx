@@ -10,6 +10,12 @@ import {
   Package,
   ShoppingCart,
   Users,
+  UserPlus,
+  Handshake,
+  PartyPopper,
+  Utensils,
+  Clock,
+  Banknote,
   Receipt,
   FileText,
   Wallet,
@@ -38,6 +44,8 @@ const NAV_GROUPS = [
     title: 'Core Operations',
     items: [
       { label: 'Dashboard', to: '/', icon: LayoutDashboard },
+      { label: 'CRM & Leads', to: '/crm', icon: Handshake },
+      { label: 'Event Bookings', to: '/event-bookings', icon: PartyPopper },
       { label: 'Companies', to: '/companies', icon: Building2 },
       { label: 'Menus', to: '/menus', icon: UtensilsCrossed },
       { label: 'Meal Planning', to: '/meal-planning', icon: CalendarDays },
@@ -49,8 +57,12 @@ const NAV_GROUPS = [
     title: 'Supply & Workforce',
     items: [
       { label: 'Inventory', to: '/inventory', icon: Package },
+      { label: 'Crockery & Vessels', to: '/equipment', icon: Utensils },
       { label: 'Purchase', to: '/purchase', icon: ShoppingCart },
+      { label: 'Onboarding', to: '/onboarding', icon: UserPlus },
       { label: 'Employees', to: '/employees', icon: Users },
+      { label: 'Attendance & Leave', to: '/attendance', icon: Clock },
+      { label: 'Payroll', to: '/payroll', icon: Banknote },
       { label: 'Expenses', to: '/expenses', icon: Receipt },
     ],
   },
@@ -79,7 +91,7 @@ export function AppShell() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
-  const { darkMode, toggleDarkMode, notifications, markAllNotificationsRead } = useErp();
+  const { darkMode, toggleDarkMode, notifications, markAllNotificationsRead, modules } = useErp();
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const unreadCount = notifications.filter((n) => !n.read).length;
@@ -148,7 +160,7 @@ export function AppShell() {
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-medium text-sky-200">Architecture</span>
             <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
-              29 Modules
+              {modules.length} Modules
             </span>
           </div>
           <p className="mt-1 text-[11px] text-slate-300/80">Modular Monolith · DAG Safe · Versioned</p>

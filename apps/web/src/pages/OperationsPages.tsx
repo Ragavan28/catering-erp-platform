@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import type { MealType } from '@catering-erp/contracts';
 import {
   CheckCircle2,
@@ -438,45 +439,92 @@ export function PurchasePage() {
 export function EmployeesPage() {
   const { employees, addEmployee } = useErp();
   const [showAdd, setShowAdd] = useState(false);
+  const [search, setSearch] = useState('');
+  const [deptFilter, setDeptFilter] = useState('ALL');
   const [fullName, setFullName] = useState('');
   const [designation, setDesignation] = useState('Commis Chef');
   const [department, setDepartment] = useState('KITCHEN');
   const [salary, setSalary] = useState('28000');
+  const [phone, setPhone] = useState('');
+  const [shift, setShift] = useState<'MORNING' | 'AFTERNOON' | 'NIGHT' | 'GENERAL'>('MORNING');
+  const [bankName, setBankName] = useState('');
+  const [bankAcc, setBankAcc] = useState('');
+  const [bankIfsc, setBankIfsc] = useState('');
 
   const handleAdd = (e: React.FormEvent) => {
     e.preventDefault();
     if (!fullName.trim()) return;
     addEmployee({
-      employeeCode: `EMP-00${employees.length + 1}`,
+      employeeCode: `EMP-${String(employees.length + 1).padStart(3, '0')}`,
       fullName,
       designation,
       department,
+      phone: phone || undefined,
+      shift,
+      employmentType: 'FULL_TIME',
       monthlySalary: Number(salary) || 25000,
+      basicPct: 50,
+      hraPct: 20,
+      conveyanceFixed: Number(salary) > 21000 ? 1600 : 1000,
+      pfApplicable: true,
+      esiApplicable: Number(salary) <= 21000,
+      bankName: bankName || undefined,
+      bankAccountNumber: bankAcc || undefined,
+      bankIfsc: bankIfsc || undefined,
+      joinedAt: new Date().toISOString().slice(0, 10),
       attendanceRatePct: 100,
       status: 'ACTIVE',
     });
     setFullName('');
+    setPhone('');
+    setBankName('');
+    setBankAcc('');
+    setBankIfsc('');
     setShowAdd(false);
   };
+
+  const visible = employees.filter((e) => {
+    if (deptFilter !== 'ALL' && e.department !== deptFilter) return false;
+    if (search.trim()) {
+      const q = search.toLowerCase();
+      return e.fullName.toLowerCase().includes(q) || e.employeeCode.toLowerCase().includes(q) || e.designation.toLowerCase().includes(q);
+    }
+    return true;
+  });
 
   return (
     <div>
       <PageHeader
-        title="Employees, Attendance & Payroll"
-        description="Onboard kitchen & site staff, monitor attendance %, and track monthly payroll commitments."
-        actions={<Button variant="success" onClick={() => setShowAdd((s) => !s)}><Plus className="h-4 w-4" /> Add Employee</Button>}
+        title="Employee Directory & Workforce Hub"
+        description="Manage kitchen, culinary, operations, and corporate staff synced with Onboarding, Attendance & Leave, and Payroll."
+        actions={
+          <div className="flex flex-wrap gap-2">
+            <Link to="/onboarding"><Button size="sm" variant="outline">Onboarding Hub</Button></Link>
+            <Link to="/attendance"><Button size="sm" variant="outline">Attendance & Leave</Button></Link>
+            <Link to="/payroll"><Button size="sm" variant="outline">Run Payroll</Button></Link>
+            <Button size="sm" variant="success" onClick={() => setShowAdd((s) => !s)}><Plus className="h-4 w-4" /> Direct Add</Button>
+          </div>
+        }
       />
+
       {showAdd && (
         <Card className="mb-5">
           <CardContent className="p-4">
-            <form onSubmit={handleAdd} className="grid grid-cols-1 gap-3 sm:grid-cols-4">
-              <Input value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="Full Name" required />
-              <Input value={designation} onChange={(e) => setDesignation(e.target.value)} placeholder="Designation" required />
+            <form onSubmit={handleAdd} className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <Input value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="Full Name *" required />
+              <Input value={designation} onChange={(e) => setDesignation(e.target.value)} placeholder="Designation *" required />
               <Select value={department} onChange={(e) => setDepartment(e.target.value)}>
-                {['KITCHEN', 'CULINARY', 'OPERATIONS', 'SUPPLY_CHAIN', 'FINANCE'].map((d) => <option key={d}>{d}</option>)}
+                {['KITCHEN', 'CULINARY', 'OPERATIONS', 'SUPPLY_CHAIN', 'FINANCE', 'HR_ADMIN', 'SALES_CRM'].map((d) => <option key={d}>{d}</option>)}
               </Select>
-              <Input type="number" value={salary} onChange={(e) => setSalary(e.target.value)} placeholder="Monthly Salary ₹" />
-              <div className="flex gap-2 sm:col-span-4">
+              <Input type="number" value={salary} onChange={(e) => setSalary(e.target.value)} placeholder="Monthly Salary ₹" required />
+              <Input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="Mobile Number" />
+              <Select value={shift} onChange={(e) => setShift(e.target.value as 'MORNING' | 'AFTERNOON' | 'NIGHT' | 'GENERAL')}>
+                {['MORNING', 'AFTERNOON', 'NIGHT', 'GENERAL'].map((s) => <option key={s}>{s}</option>)}
+              </Select>
+              <Input value={bankName} onChange={(e) => setBankName(e.target.value)} placeholder="Bank Name" />
+              <Input value={bankAcc} onChange={(e) => setBankAcc(e.target.value)} placeholder="Account Number" />
+              <Input value={bankIfsc} onChange={(e) => setBankIfsc(e.target.value)} placeholder="IFSC Code" />
+              <div className="flex gap-2 lg:col-span-3">
                 <Button type="submit" size="sm" variant="success">Save Staff Member</Button>
                 <Button type="button" size="sm" variant="outline" onClick={() => setShowAdd(false)}>Cancel</Button>
               </div>
@@ -484,19 +532,41 @@ export function EmployeesPage() {
           </CardContent>
         </Card>
       )}
+
+      <div className="mb-4 flex flex-wrap gap-3">
+        <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by name, code, designation..." className="max-w-xs" />
+        <Select value={deptFilter} onChange={(e) => setDeptFilter(e.target.value)} className="w-48">
+          <option value="ALL">All Departments</option>
+          {['KITCHEN', 'CULINARY', 'OPERATIONS', 'SUPPLY_CHAIN', 'FINANCE', 'HR_ADMIN', 'SALES_CRM'].map((d) => <option key={d}>{d}</option>)}
+        </Select>
+      </div>
+
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {employees.map((s) => (
-          <Card key={s.id}>
+        {visible.map((s) => (
+          <Card key={s.id} className={s.status === 'EXITED' ? 'opacity-65' : ''}>
             <CardContent className="p-5">
-              <div className="flex items-center gap-3">
-                <div className="flex h-11 w-11 items-center justify-center rounded-full bg-navy text-white"><Users className="h-5 w-5" /></div>
-                <div><p className="text-sm font-bold">{s.fullName}</p><p className="text-xs text-slate-500">{s.designation}</p></div>
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-navy text-white"><Users className="h-5 w-5" /></div>
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-bold">{s.fullName}</p>
+                    <p className="truncate text-xs text-slate-500">{s.designation}</p>
+                  </div>
+                </div>
+                <Badge variant={s.status === 'ACTIVE' ? 'success' : s.status === 'EXITED' ? 'neutral' : 'warning'}>{s.status}</Badge>
               </div>
-              <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3 text-xs dark:border-slate-800">
+              <div className="mt-3 space-y-1 text-[11px] text-slate-500">
+                <p>{s.employeeCode} · {s.shift ?? 'MORNING'} Shift · {s.locationLabel ?? 'Main Kitchen'}</p>
+                <p>{s.phone ?? '—'} · Bank: {s.bankName ?? 'Pending'}</p>
+              </div>
+              <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-3 text-xs dark:border-slate-800">
                 <Badge>{s.department}</Badge>
                 <span className="font-semibold text-brand-green">Att: {s.attendanceRatePct}%</span>
               </div>
-              <p className="mt-2 text-xs text-slate-500">Monthly Salary: <strong className="text-slate-900 dark:text-white">{formatINR(s.monthlySalary)}</strong></p>
+              <div className="mt-2 flex items-center justify-between text-xs">
+                <span className="text-slate-500">Salary: <strong className="text-slate-900 dark:text-white">{formatINR(s.monthlySalary)}</strong></span>
+                <span className="text-[10px] text-slate-400">{s.pfApplicable !== false ? 'PF' : ''}{s.esiApplicable ? ' · ESI' : ''}</span>
+              </div>
             </CardContent>
           </Card>
         ))}

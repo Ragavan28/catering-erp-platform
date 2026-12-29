@@ -160,6 +160,13 @@ export function createAuthRouter(container: AppContainer): Router {
           description: 'Manage daily menus, recipes, meal counts, kitchen plans, inventory & purchase drafts.',
           permissions: [
             'company-management:read',
+            'crm-management:*',
+            'event-booking-management:*',
+            'equipment-management:*',
+            'employee-management:read',
+            'employee-onboarding:read',
+            'attendance-management:*',
+            'leave-management:*',
             'client-contract-management:read',
             'food-item-management:*',
             'recipe-management:*',

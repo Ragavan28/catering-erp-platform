@@ -36,7 +36,28 @@ const MEAL_TREND_DATA = [
 ];
 
 export function DashboardPage() {
-  const { companies, foodItems, inventory, invoices, mealCounts, workflows, uiLayout } = useErp();
+  const {
+    companies,
+    foodItems,
+    inventory,
+    invoices,
+    mealCounts,
+    workflows,
+    uiLayout,
+    crmLeads,
+    onboardings,
+    leaveRequests,
+    payrollRuns,
+    eventBookings,
+    equipmentDispatches,
+  } = useErp();
+
+  const crmPipelineValue = crmLeads.filter((l) => l.stage !== 'LOST').reduce((s, l) => s + l.estimatedMonthlyValue, 0);
+  const pendingOnboardings = onboardings.filter((o) => o.stage !== 'COMPLETED' && o.stage !== 'WITHDRAWN').length;
+  const pendingLeaves = leaveRequests.filter((l) => l.status === 'PENDING').length;
+  const latestRun = payrollRuns[0];
+  const eventRevenueBooked = eventBookings.filter((e) => e.status !== 'CANCELLED').reduce((s, e) => s + e.totalAmount, 0);
+  const openChallans = equipmentDispatches.filter((d) => d.status !== 'RETURNED').length;
 
   const totalRevenue = invoices.reduce((s, i) => s + i.totalAmount, 0);
   const totalFoodCost = companies.reduce((s, c) => s + c.monthlyFoodCost, 0);
@@ -285,6 +306,68 @@ export function DashboardPage() {
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {visibleWidgets.map((w) => renderWidget(w.type))}
+      </div>
+
+      {/* CRM, Onboarding, Attendance & Payroll Command Strip */}
+      <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <Link to="/crm" className="block">
+          <Card className="transition hover:border-navy-400 hover:shadow-md">
+            <CardContent className="p-4">
+              <p className="text-[11px] font-semibold uppercase text-slate-500">CRM Pipeline Value</p>
+              <p className="mt-1 text-xl font-bold text-navy dark:text-sky-300">{formatINR(crmPipelineValue)}</p>
+              <p className="mt-1 text-xs text-slate-500">{crmLeads.length} leads · Convert won deals →</p>
+            </CardContent>
+          </Card>
+        </Link>
+        <Link to="/onboarding" className="block">
+          <Card className="transition hover:border-navy-400 hover:shadow-md">
+            <CardContent className="p-4">
+              <p className="text-[11px] font-semibold uppercase text-slate-500">Employee Onboarding</p>
+              <p className="mt-1 text-xl font-bold text-brand-orange">{pendingOnboardings} Active</p>
+              <p className="mt-1 text-xs text-slate-500">KYC, FSSAI & medical checks →</p>
+            </CardContent>
+          </Card>
+        </Link>
+        <Link to="/attendance" className="block">
+          <Card className="transition hover:border-navy-400 hover:shadow-md">
+            <CardContent className="p-4">
+              <p className="text-[11px] font-semibold uppercase text-slate-500">Leave Approvals Pending</p>
+              <p className="mt-1 text-xl font-bold text-sky-700 dark:text-sky-300">{pendingLeaves}</p>
+              <p className="mt-1 text-xs text-slate-500">Auto-syncs to attendance muster →</p>
+            </CardContent>
+          </Card>
+        </Link>
+        <Link to="/payroll" className="block">
+          <Card className="transition hover:border-navy-400 hover:shadow-md">
+            <CardContent className="p-4">
+              <p className="text-[11px] font-semibold uppercase text-slate-500">Latest Payroll Run</p>
+              <p className="mt-1 text-xl font-bold text-brand-green">{latestRun ? formatINR(latestRun.totalNetPayable) : '—'}</p>
+              <p className="mt-1 text-xs text-slate-500">{latestRun ? `${latestRun.payrollMonth} · ${latestRun.status} →` : 'Generate monthly run →'}</p>
+            </CardContent>
+          </Card>
+        </Link>
+        <Link to="/event-bookings" className="block sm:col-span-2">
+          <Card className="border-l-4 border-l-violet-600 transition hover:shadow-md">
+            <CardContent className="flex flex-wrap items-center justify-between gap-2 p-4">
+              <div>
+                <p className="text-[11px] font-semibold uppercase text-slate-500">Wedding & Event Bookings (Hybrid Mode)</p>
+                <p className="mt-1 text-xl font-bold text-violet-700 dark:text-violet-300">{formatINR(eventRevenueBooked)}</p>
+              </div>
+              <p className="text-xs text-slate-500">{eventBookings.length} events · Tamil/EN Sheets, WhatsApp & Event P&L →</p>
+            </CardContent>
+          </Card>
+        </Link>
+        <Link to="/equipment" className="block sm:col-span-2">
+          <Card className="border-l-4 border-l-sky-600 transition hover:shadow-md">
+            <CardContent className="flex flex-wrap items-center justify-between gap-2 p-4">
+              <div>
+                <p className="text-[11px] font-semibold uppercase text-slate-500">Crockery & Vessels Gate Pass</p>
+                <p className="mt-1 text-xl font-bold text-sky-700 dark:text-sky-300">{openChallans} Open Challan(s)</p>
+              </div>
+              <p className="text-xs text-slate-500">Dispatch, Return Inspection & Breakage Tracking →</p>
+            </CardContent>
+          </Card>
+        </Link>
       </div>
     </div>
   );

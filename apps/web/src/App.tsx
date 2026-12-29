@@ -14,6 +14,12 @@ import { ConfigStudioPage } from '@/pages/ConfigStudioPage';
 import { ModuleRegistryPage } from '@/pages/ModuleRegistryPage';
 import { AIAssistantPage } from '@/pages/AIAssistantPage';
 import { RecipesPage } from '@/pages/RecipesPage';
+import { CrmPage } from '@/pages/CrmPage';
+import { OnboardingPage } from '@/pages/OnboardingPage';
+import { AttendancePage } from '@/pages/AttendancePage';
+import { PayrollPage } from '@/pages/PayrollPage';
+import { EventBookingsPage } from '@/pages/EventBookingsPage';
+import { EquipmentPage } from '@/pages/EquipmentPage';
 import {
   EmployeesPage,
   ExpensesPage,
@@ -69,14 +75,20 @@ export function App() {
                 }
               >
                 <Route path="/" element={<DashboardPage />} />
+                <Route path="/crm" element={<CrmPage />} />
+                <Route path="/event-bookings" element={<EventBookingsPage />} />
                 <Route path="/companies" element={<CompaniesPage />} />
                 <Route path="/menus" element={<MenusPage />} />
                 <Route path="/meal-planning" element={<MealPlanningPage />} />
                 <Route path="/recipes" element={<RecipesPage />} />
                 <Route path="/kitchen" element={<KitchenPage />} />
                 <Route path="/inventory" element={<InventoryPage />} />
+                <Route path="/equipment" element={<EquipmentPage />} />
                 <Route path="/purchase" element={<PurchasePage />} />
+                <Route path="/onboarding" element={<OnboardingPage />} />
                 <Route path="/employees" element={<EmployeesPage />} />
+                <Route path="/attendance" element={<AttendancePage />} />
+                <Route path="/payroll" element={<PayrollPage />} />
                 <Route path="/expenses" element={<ExpensesPage />} />
                 <Route path="/billing" element={<BillingPage />} />
                 <Route path="/payments" element={<PaymentsPage />} />

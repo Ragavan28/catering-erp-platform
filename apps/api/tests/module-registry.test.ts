@@ -4,10 +4,10 @@ import { ModuleRegistryService } from '../src/core/module-registry/module-regist
 import { createContainer } from '../src/container.js';
 
 describe('ModuleRegistryService', () => {
-  it('registers all 29 catering ERP modules with an acyclic dependency graph', () => {
+  it('registers all 34 catering ERP modules with an acyclic dependency graph', () => {
     const c = createContainer();
     const validation = c.moduleRegistry.validateAllDependencies();
-    expect(c.moduleRegistry.list().length).toBe(29);
+    expect(c.moduleRegistry.list().length).toBe(34);
     expect(validation.valid).toBe(true);
     expect(validation.missing).toEqual([]);
     expect(validation.cycles).toEqual([]);

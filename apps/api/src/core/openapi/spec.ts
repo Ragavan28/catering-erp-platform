@@ -42,7 +42,7 @@ export function buildOpenApiSpec(manifests: ModuleManifest[]) {
       title: 'AI-Powered Modular Catering ERP API',
       version: '1.0.0',
       description:
-        'API-first contract specification generated from the dynamic Module Registry covering all 29 Catering ERP domain modules, Workflow Engine, Configuration Studio, Image Management Service, and AI Gateway.',
+        `API-first contract specification generated from the dynamic Module Registry covering all ${manifests.length} Catering ERP domain modules, Workflow Engine, Configuration Studio, Image Management Service, and AI Gateway.`,
     },
     servers: [{ url: 'http://localhost:4000', description: 'Local Development' }],
     components: {

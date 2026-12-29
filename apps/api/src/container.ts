@@ -9,6 +9,8 @@ import { MediaService } from './core/media-service/media.service.js';
 import { UIStudioService } from './core/ui-studio/ui-studio.service.js';
 import { AIGatewayService } from './core/ai-gateway/ai-gateway.service.js';
 import { ErpStateService } from './modules/erp-state.service.js';
+import { CrmHrService } from './modules/crm-hr.service.js';
+import { EventsCateringService } from './modules/events-catering.service.js';
 import { MODULE_CATALOG } from './modules/catalog.js';
 import { registerEventOrchestration } from './modules/event-orchestration.js';
 
@@ -24,6 +26,8 @@ export interface AppContainer {
   uiStudio: UIStudioService;
   aiGateway: AIGatewayService;
   erp: ErpStateService;
+  crmHr: CrmHrService;
+  eventsCatering: EventsCateringService;
 }
 
 export function createContainer(): AppContainer {
@@ -38,14 +42,16 @@ export function createContainer(): AppContainer {
   const uiStudio = new UIStudioService(audit);
   const aiGateway = new AIGatewayService(audit);
   const erp = new ErpStateService();
+  const crmHr = new CrmHrService(erp);
+  const eventsCatering = new EventsCateringService(erp);
 
-  // Register all 29 modules (validates acyclic dependency graph)
+  // Register all domain modules (validates acyclic dependency graph)
   for (const manifest of MODULE_CATALOG) {
     moduleRegistry.register(manifest);
   }
 
   // Register cross-module idempotent event handlers
-  registerEventOrchestration(eventBus, erp, rulesEngine);
+  registerEventOrchestration(eventBus, erp, rulesEngine, crmHr);
 
   // Seed default controlled business rules (zero eval / zero SQL)
   rulesEngine.registerRule(
@@ -95,6 +101,57 @@ export function createContainer(): AppContainer {
       status: 'PUBLISHED',
       condition: { type: 'CONDITION', field: 'wastagePercent', operator: 'GT', value: 4 },
       actions: [{ type: 'SEND_NOTIFICATION', params: { severity: 'WARNING', role: 'KITCHEN_MANAGER' } }],
+    },
+    'tenant-acme',
+  );
+
+  rulesEngine.registerRule(
+    {
+      code: 'HIGH_VALUE_PROPOSAL_REVIEW',
+      name: 'High-Value CRM Proposal Requires Owner Approval',
+      description: 'Proposals above ₹10,00,000/month require Owner review before sending.',
+      moduleId: 'crm-management',
+      triggerEvent: 'ProposalSent.v1',
+      roles: [],
+      priority: 35,
+      version: 1,
+      status: 'PUBLISHED',
+      condition: { type: 'CONDITION', field: 'monthlyEstimatedValue', operator: 'GT', value: 1000000 },
+      actions: [{ type: 'REQUIRE_APPROVAL', params: { approverRole: 'OWNER' } }],
+    },
+    'tenant-acme',
+  );
+
+  rulesEngine.registerRule(
+    {
+      code: 'LONG_LEAVE_MANAGER_APPROVAL',
+      name: 'Leave Exceeding 3 Days Requires HR/Ops Approval',
+      description: 'Leave requests longer than 3 days escalate to Operations/HR Manager.',
+      moduleId: 'leave-management',
+      triggerEvent: 'LeaveRequested.v1',
+      roles: [],
+      priority: 40,
+      version: 1,
+      status: 'PUBLISHED',
+      condition: { type: 'CONDITION', field: 'totalDays', operator: 'GT', value: 3 },
+      actions: [{ type: 'REQUIRE_APPROVAL', params: { approverRole: 'HR_MANAGER' } }],
+    },
+    'tenant-acme',
+  );
+
+  rulesEngine.registerRule(
+    {
+      code: 'PAYROLL_OWNER_APPROVAL',
+      name: 'Monthly Payroll Run Requires Owner Sign-off',
+      description: 'Payroll runs above ₹1,00,000 net payable require Owner approval before bank disbursement.',
+      moduleId: 'salary-management',
+      triggerEvent: 'PayrollProcessed.v1',
+      roles: [],
+      priority: 45,
+      version: 1,
+      status: 'PUBLISHED',
+      condition: { type: 'CONDITION', field: 'totalNetPayable', operator: 'GT', value: 100000 },
+      actions: [{ type: 'REQUIRE_APPROVAL', params: { approverRole: 'OWNER' } }],
     },
     'tenant-acme',
   );
@@ -247,6 +304,37 @@ export function createContainer(): AppContainer {
     requiredPermission: 'kitchen-production:read',
     execute: () => erp.wastageLogs,
   });
+  aiGateway.registerTool({
+    name: 'get_crm_pipeline_summary',
+    description: 'Reads active CRM leads, tasting schedules, and total pipeline value.',
+    requiredPermission: 'crm-management:read',
+    execute: () => ({
+      totalLeads: crmHr.leads.length,
+      pipelineValue: crmHr.leads.filter((l) => l.stage !== 'LOST').reduce((s, l) => s + l.estimatedMonthlyValue, 0),
+      byStage: crmHr.leads.reduce<Record<string, number>>((acc, l) => {
+        acc[l.stage] = (acc[l.stage] ?? 0) + 1;
+        return acc;
+      }, {}),
+    }),
+  });
+  aiGateway.registerTool({
+    name: 'get_payroll_summary',
+    description: 'Reads recent monthly payroll runs and employee onboarding count.',
+    requiredPermission: 'salary-management:read',
+    execute: () => ({
+      activeEmployees: erp.employees.filter((e) => e.status !== 'EXITED').length,
+      pendingOnboardings: crmHr.onboardings.filter((o) => o.stage !== 'COMPLETED').length,
+      pendingLeaves: crmHr.leaveRequests.filter((l) => l.status === 'PENDING').length,
+      latestPayrollRun: crmHr.payrollRuns[0]
+        ? {
+            runNumber: crmHr.payrollRuns[0].runNumber,
+            month: crmHr.payrollRuns[0].payrollMonth,
+            status: crmHr.payrollRuns[0].status,
+            netPayable: crmHr.payrollRuns[0].totalNetPayable,
+          }
+        : null,
+    }),
+  });
 
   // Register seed food images in central MediaService metadata registry
   for (const item of erp.foodItems) {
@@ -286,5 +374,7 @@ export function createContainer(): AppContainer {
     uiStudio,
     aiGateway,
     erp,
+    crmHr,
+    eventsCatering,
   };
 }

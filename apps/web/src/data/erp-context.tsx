@@ -1,12 +1,73 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import type {
+  AttendanceStatus,
   BusinessRuleDTO,
+  CrmActivityType,
+  CrmLeadSource,
+  CrmLeadStage,
   DashboardWidgetDTO,
+  Department,
   DynamicFieldDefinition,
+  EmploymentType,
+  LeaveType,
   MealType,
+  OnboardingTaskStatus,
+  ShiftType,
   UILayoutConfigDTO,
   WorkflowGraphDTO,
 } from '@catering-erp/contracts';
+import type {
+  ClientAttendanceEntry,
+  ClientCrmActivity,
+  ClientCrmLead,
+  ClientCrmProposal,
+  ClientLeaveRequest,
+  ClientOnboarding,
+  ClientPayrollRun,
+  ClientSalaryAdvance,
+  ClientShiftRoster,
+} from './crm-hr-types';
+import {
+  SEED_ATTENDANCE_RECORDS,
+  SEED_CRM_ACTIVITIES,
+  SEED_CRM_LEADS,
+  SEED_CRM_PROPOSALS,
+  SEED_LEAVE_REQUESTS,
+  SEED_ONBOARDINGS,
+  SEED_PAYROLL_RUNS,
+  SEED_RICH_EMPLOYEES,
+  SEED_SALARY_ADVANCES,
+  SEED_SHIFT_ROSTERS,
+  createStandardOnboardingTasks,
+} from './crm-hr-seed';
+import {
+  buildPayrollRun,
+  enumerateDates,
+  recomputePayrollRunTotals,
+  round2,
+} from './payroll-calc';
+import type {
+  AgencyCategory,
+  EquipmentCategory,
+  EventBookingStatus,
+  EventType,
+} from '@catering-erp/contracts';
+import type {
+  ClientCateringAgency,
+  ClientEquipmentDispatch,
+  ClientEquipmentItem,
+  ClientEventAgencyAllocation,
+  ClientEventBooking,
+  ClientSubEvent,
+} from './events-catering-types';
+import {
+  SEED_AGENCIES,
+  SEED_AGENCY_ALLOCATIONS,
+  SEED_EQUIPMENT,
+  SEED_EQUIPMENT_DISPATCHES,
+  SEED_EVENT_BOOKINGS,
+} from './events-catering-seed';
+import { computeEventRawMaterials, recalcEventTotals } from './events-catering-calc';
 
 const STORAGE_KEY = 'annapoorna_erp_state_v2';
 
@@ -185,9 +246,30 @@ export interface ClientEmployee {
   fullName: string;
   designation: string;
   department: string;
+  locationLabel?: string;
+  phone?: string;
+  email?: string;
+  employmentType?: EmploymentType;
+  shift?: Exclude<ShiftType, 'WEEKLY_OFF'>;
   monthlySalary: number;
+  basicPct?: number;
+  hraPct?: number;
+  conveyanceFixed?: number;
+  pfApplicable?: boolean;
+  esiApplicable?: boolean;
+  bankName?: string;
+  bankAccountNumber?: string;
+  bankIfsc?: string;
+  panNumber?: string;
+  uanNumber?: string;
+  esiNumber?: string;
+  emergencyContact?: string;
+  joinedAt?: string;
+  relievedAt?: string;
+  exitReason?: string;
+  onboardingId?: string;
   attendanceRatePct: number;
-  status: 'ACTIVE' | 'ON_LEAVE';
+  status: 'ACTIVE' | 'ON_LEAVE' | 'NOTICE_PERIOD' | 'EXITED';
 }
 
 export interface ClientExpense {
@@ -247,6 +329,7 @@ const INITIAL_MODULES: ClientModule[] = [
   { moduleId: 'notifications', name: 'Notifications', version: '1.0.0', tier: 'FOUNDATION', description: 'Approval, shortage, wastage & expiry alerts.', dependencies: ['system-configuration'], status: 'ACTIVE', isCore: false, emittedEvents: ['NotificationDispatched.v1'] },
   { moduleId: 'workflow-management', name: 'Workflow Management', version: '1.0.0', tier: 'PLATFORM', description: 'Visual React Flow DAG builder & immutable runtime.', dependencies: ['system-configuration', 'audit-management', 'notifications'], status: 'ACTIVE', isCore: false, emittedEvents: ['WorkflowPublished.v1'] },
   { moduleId: 'company-management', name: 'Company Management', version: '1.0.0', tier: 'PLATFORM', description: 'Client company profiles, branding & custom fields.', dependencies: ['audit-management', 'system-configuration'], status: 'ACTIVE', isCore: true, emittedEvents: ['CompanyCreated.v1'] },
+  { moduleId: 'crm-management', name: 'CRM & Lead Pipeline', version: '1.0.0', tier: 'PLATFORM', description: 'Corporate leads, tasting schedules, quotations & one-click conversion.', dependencies: ['company-management', 'audit-management'], status: 'ACTIVE', isCore: false, emittedEvents: ['LeadCreated.v1', 'LeadConverted.v1', 'ProposalSent.v1'] },
   { moduleId: 'company-location-management', name: 'Company Locations', version: '1.0.0', tier: 'PLATFORM', description: 'Campuses, plant mess halls & kitchen sites.', dependencies: ['company-management'], status: 'ACTIVE', isCore: false, emittedEvents: ['LocationCreated.v1'] },
   { moduleId: 'client-contract-management', name: 'Client Contracts', version: '1.0.0', tier: 'PLATFORM', description: 'Rate cards, volume limits & expiry alerts.', dependencies: ['company-management', 'company-location-management'], status: 'ACTIVE', isCore: false, emittedEvents: ['ContractExpired.v1'] },
   { moduleId: 'food-item-management', name: 'Food Item Management', version: '1.0.0', tier: 'CULINARY', description: 'Visual catalog & centralized S3 media metadata.', dependencies: ['system-configuration'], status: 'ACTIVE', isCore: false, emittedEvents: ['FoodItemCreated.v1'] },
@@ -260,10 +343,14 @@ const INITIAL_MODULES: ClientModule[] = [
   { moduleId: 'meal-count-management', name: 'Meal Count Management', version: '1.0.0', tier: 'OPERATIONS', description: 'Shift headcount & contract overage rules.', dependencies: ['client-contract-management', 'menu-scheduling'], status: 'ACTIVE', isCore: false, emittedEvents: ['MealCountApproved.v1'] },
   { moduleId: 'meal-forecasting', name: 'Meal Forecasting', version: '1.0.0', tier: 'OPERATIONS', description: 'Demand & wastage risk predictions.', dependencies: ['meal-count-management'], status: 'ACTIVE', isCore: false, emittedEvents: ['MealForecastGenerated.v1'] },
   { moduleId: 'kitchen-production', name: 'Kitchen Production', version: '1.0.0', tier: 'OPERATIONS', description: 'Batch plans & food wastage tracking.', dependencies: ['meal-count-management', 'recipe-management', 'inventory-management'], status: 'ACTIVE', isCore: false, emittedEvents: ['ProductionPlanCreated.v1', 'FoodWastageRecorded.v1'] },
-  { moduleId: 'employee-management', name: 'Employee Management', version: '1.0.0', tier: 'OPERATIONS', description: 'Staff directory & site assignments.', dependencies: ['company-location-management'], status: 'ACTIVE', isCore: false, emittedEvents: ['EmployeeOnboarded.v1'] },
-  { moduleId: 'attendance-management', name: 'Attendance Management', version: '1.0.0', tier: 'OPERATIONS', description: 'Shift attendance & overtime.', dependencies: ['employee-management'], status: 'ACTIVE', isCore: false, emittedEvents: ['AttendanceMarked.v1'] },
-  { moduleId: 'salary-management', name: 'Salary Management', version: '1.0.0', tier: 'OPERATIONS', description: 'Payroll processing & deductions.', dependencies: ['employee-management', 'attendance-management'], status: 'ACTIVE', isCore: false, emittedEvents: ['PayrollProcessed.v1'] },
+  { moduleId: 'employee-management', name: 'Employee Management', version: '1.0.0', tier: 'OPERATIONS', description: 'Staff directory, bank/PF/ESI & site assignments.', dependencies: ['company-location-management'], status: 'ACTIVE', isCore: false, emittedEvents: ['EmployeeOnboarded.v1', 'EmployeeExited.v1'] },
+  { moduleId: 'employee-onboarding', name: 'Employee Onboarding', version: '1.0.0', tier: 'OPERATIONS', description: 'Candidate pipeline, KYC, FSSAI hygiene, medical & uniform checklists.', dependencies: ['employee-management', 'notifications'], status: 'ACTIVE', isCore: false, emittedEvents: ['OnboardingStarted.v1', 'OnboardingCompleted.v1'] },
+  { moduleId: 'attendance-management', name: 'Attendance Management', version: '1.0.0', tier: 'OPERATIONS', description: 'Shift attendance, muster roll, rosters & overtime.', dependencies: ['employee-management'], status: 'ACTIVE', isCore: false, emittedEvents: ['AttendanceMarked.v1'] },
+  { moduleId: 'leave-management', name: 'Leave Management', version: '1.0.0', tier: 'OPERATIONS', description: 'Leave requests, balances, approvals & attendance sync.', dependencies: ['employee-management', 'workflow-management'], status: 'ACTIVE', isCore: false, emittedEvents: ['LeaveRequested.v1', 'LeaveApproved.v1'] },
+  { moduleId: 'salary-management', name: 'Salary & Payroll Management', version: '1.0.0', tier: 'OPERATIONS', description: 'Payroll runs, LOP/OT/PF/ESI/PT/TDS, advances, payslips & NEFT export.', dependencies: ['employee-management', 'attendance-management'], status: 'ACTIVE', isCore: false, emittedEvents: ['PayrollProcessed.v1', 'PayrollApproved.v1', 'PayrollPaid.v1'] },
   { moduleId: 'expense-management', name: 'Expense Management', version: '1.0.0', tier: 'OPERATIONS', description: 'Operational expenses & approvals.', dependencies: ['company-management', 'workflow-management'], status: 'ACTIVE', isCore: false, emittedEvents: ['ExpenseApproved.v1'] },
+  { moduleId: 'event-booking-management', name: 'Event & Wedding Bookings', version: '1.0.0', tier: 'OPERATIONS', description: 'Multi-function event calendar, sub-events, bilingual sheets & Event P&L.', dependencies: ['crm-management', 'menu-management', 'recipe-management'], status: 'ACTIVE', isCore: false, emittedEvents: ['EventBookingConfirmed.v1', 'EventInvoiceGenerated.v1'] },
+  { moduleId: 'equipment-management', name: 'Crockery & Equipment Gate Pass', version: '1.0.0', tier: 'OPERATIONS', description: 'Own/rented vessels, dispatch challans, returns & breakage tracking.', dependencies: ['event-booking-management', 'inventory-management'], status: 'ACTIVE', isCore: false, emittedEvents: ['EquipmentDispatched.v1', 'EquipmentReturned.v1'] },
   { moduleId: 'billing-management', name: 'Billing Management', version: '1.0.0', tier: 'FINANCE', description: 'Contract-based meal billing runs.', dependencies: ['client-contract-management', 'meal-count-management'], status: 'ACTIVE', isCore: false, emittedEvents: ['BillingRunCreated.v1'] },
   { moduleId: 'invoice-management', name: 'Invoice Management', version: '1.0.0', tier: 'FINANCE', description: 'Tax invoices with pinned rule snapshots.', dependencies: ['billing-management', 'workflow-management'], status: 'ACTIVE', isCore: false, emittedEvents: ['InvoiceGenerated.v1'] },
   { moduleId: 'payment-management', name: 'Payment Management', version: '1.0.0', tier: 'FINANCE', description: 'Collections, allocations & AR balance.', dependencies: ['invoice-management'], status: 'ACTIVE', isCore: false, emittedEvents: ['PaymentReceived.v1'] },
@@ -585,12 +672,7 @@ const SEED_WASTAGE: ClientWastageLog[] = [
   { id: 'wst-2', serviceDate: '2026-12-26', foodItemName: 'South Indian Veg Meals', preparedQty: 140, wastedQty: 3.1, wastagePercent: 2.21, estimatedCost: 1420, reason: 'Minor surplus buffer' },
 ];
 
-const SEED_EMPLOYEES: ClientEmployee[] = [
-  { id: 'emp-1', employeeCode: 'EMP-001', fullName: 'Murugan Selvam', designation: 'Executive Head Chef', department: 'KITCHEN', monthlySalary: 58000, attendanceRatePct: 98, status: 'ACTIVE' },
-  { id: 'emp-2', employeeCode: 'EMP-002', fullName: 'Anitha Krishnan', designation: 'Nutrition & Menu Lead', department: 'CULINARY', monthlySalary: 46000, attendanceRatePct: 96, status: 'ACTIVE' },
-  { id: 'emp-3', employeeCode: 'EMP-003', fullName: 'Senthil Nathan', designation: 'Site Supervisor (ABC)', department: 'OPERATIONS', monthlySalary: 34000, attendanceRatePct: 94, status: 'ACTIVE' },
-  { id: 'emp-4', employeeCode: 'EMP-004', fullName: 'Deepa Sundaram', designation: 'Store & Inventory Officer', department: 'SUPPLY_CHAIN', monthlySalary: 32000, attendanceRatePct: 100, status: 'ACTIVE' },
-];
+const SEED_EMPLOYEES: ClientEmployee[] = SEED_RICH_EMPLOYEES;
 
 const SEED_EXPENSES: ClientExpense[] = [
   { id: 'exp-1', category: 'FUEL_LPG', description: 'Refill of 12 commercial 19kg cylinders', amount: 21480, expenseDate: '2026-12-27', status: 'APPROVED' },
@@ -672,6 +754,20 @@ interface ErpContextValue {
   productionPlans: ClientProductionPlan[];
   wastageLogs: ClientWastageLog[];
   employees: ClientEmployee[];
+  crmLeads: ClientCrmLead[];
+  crmActivities: ClientCrmActivity[];
+  crmProposals: ClientCrmProposal[];
+  onboardings: ClientOnboarding[];
+  attendanceRecords: ClientAttendanceEntry[];
+  leaveRequests: ClientLeaveRequest[];
+  shiftRosters: ClientShiftRoster[];
+  salaryAdvances: ClientSalaryAdvance[];
+  payrollRuns: ClientPayrollRun[];
+  eventBookings: ClientEventBooking[];
+  equipmentItems: ClientEquipmentItem[];
+  equipmentDispatches: ClientEquipmentDispatch[];
+  agencies: ClientCateringAgency[];
+  agencyAllocations: ClientEventAgencyAllocation[];
   expenses: ClientExpense[];
   invoices: ClientInvoice[];
   notifications: ClientNotification[];
@@ -705,6 +801,98 @@ interface ErpContextValue {
   advanceProductionStatus: (id: string) => void;
   logWastage: (input: { serviceDate: string; foodItemName: string; preparedQty: number; wastedQty: number; unitCostPerKg: number; reason: string }) => void;
   addEmployee: (emp: Omit<ClientEmployee, 'id'>) => void;
+  updateEmployee: (id: string, patch: Partial<ClientEmployee>) => void;
+  exitEmployee: (id: string, exitReason: string, relievedAt: string) => void;
+  addCrmLead: (input: {
+    companyName: string;
+    industry: string;
+    contactName: string;
+    contactEmail: string;
+    contactPhone: string;
+    city: string;
+    source: CrmLeadSource;
+    expectedDailyMeals: number;
+    estimatedMonthlyValue: number;
+    assignedTo: string;
+    tastingDate?: string;
+    nextFollowUpDate?: string;
+    notes: string;
+  }) => ClientCrmLead;
+  updateCrmLeadStage: (leadId: string, stage: CrmLeadStage, lostReason?: string) => void;
+  addCrmActivity: (leadId: string, type: CrmActivityType, summary: string, dueDate?: string) => void;
+  createCrmProposal: (leadId: string, input: {
+    breakfastRate: number;
+    lunchRate: number;
+    dinnerRate: number;
+    snacksRate: number;
+    expectedDailyMeals: number;
+    serviceDaysPerMonth: number;
+    taxPercent: number;
+    validUntil: string;
+    notes: string;
+  }) => ClientCrmProposal;
+  updateCrmProposalStatus: (proposalId: string, status: ClientCrmProposal['status']) => void;
+  convertLeadToCompany: (leadId: string, input: { companyCode: string; paymentTermsDays: number; lunchRate: number; breakfastRate: number; dinnerRate: number; snacksRate: number }) => { ok: boolean; companyName?: string };
+  addOnboarding: (input: {
+    fullName: string;
+    email: string;
+    phone: string;
+    designation: string;
+    department: Department;
+    locationLabel?: string;
+    employmentType: EmploymentType;
+    shift: Exclude<ShiftType, 'WEEKLY_OFF'>;
+    expectedJoinDate: string;
+    offeredMonthlySalary: number;
+    assignedBuddy: string;
+    bankName?: string;
+    bankAccountNumber?: string;
+    bankIfsc?: string;
+    panNumber?: string;
+    emergencyContact?: string;
+    notes: string;
+  }) => ClientOnboarding;
+  updateOnboardingTask: (onboardingId: string, taskId: string, status: OnboardingTaskStatus, documentRef?: string, notes?: string) => void;
+  activateOnboarding: (onboardingId: string, force?: boolean) => { ok: boolean; message: string };
+  markAttendance: (entry: Omit<ClientAttendanceEntry, 'id' | 'markedBy'>) => void;
+  bulkMarkAllPresent: (date: string, shift: ShiftType) => void;
+  assignShiftRoster: (input: { employeeId: string; rosterDate: string; shift: ShiftType; locationLabel?: string; notes?: string }) => void;
+  addLeaveRequest: (input: { employeeId: string; leaveType: LeaveType; startDate: string; endDate: string; reason: string }) => void;
+  decideLeaveRequest: (id: string, decision: 'APPROVED' | 'REJECTED', note?: string) => void;
+  addSalaryAdvance: (input: { employeeId: string; amount: number; monthlyRecoveryAmount: number; reason: string }) => void;
+  decideSalaryAdvance: (id: string, decision: 'APPROVED' | 'REJECTED') => void;
+  generatePayrollRun: (payrollMonth: string, workingDays: number, overtimeMultiplier?: number, notes?: string) => ClientPayrollRun;
+  adjustPayrollItem: (runId: string, itemId: string, patch: { bonus?: number; otherDeductions?: number; tdsDeduction?: number; overtimeHours?: number; remarks?: string }) => void;
+  submitPayrollRun: (runId: string) => void;
+  approvePayrollRun: (runId: string) => void;
+  markPayrollRunPaid: (runId: string, paymentMethod: string, bankBatchRef?: string) => void;
+  addEventBooking: (input: {
+    title: string;
+    eventType: EventType;
+    clientName: string;
+    clientPhone: string;
+    clientEmail?: string;
+    venueName: string;
+    city: string;
+    startDate: string;
+    endDate: string;
+    advanceReceived: number;
+    taxPercent: number;
+    miscCharges: number;
+    leadId?: string;
+    notes: string;
+    subEvents: Array<Omit<ClientSubEvent, 'id'>>;
+  }) => ClientEventBooking;
+  addSubEvent: (bookingId: string, sub: Omit<ClientSubEvent, 'id'>) => void;
+  toggleSubEventDish: (bookingId: string, subEventId: string, foodItemId: string) => void;
+  updateEventStatus: (bookingId: string, status: EventBookingStatus, advanceReceived?: number) => void;
+  createEventShortagePR: (bookingId: string) => { ok: boolean; message: string };
+  generateEventInvoice: (bookingId: string) => { ok: boolean; invoiceNumber?: string };
+  addAgency: (input: { name: string; category: AgencyCategory; contactPerson: string; phone: string; billingModel: 'PER_STAFF' | 'PER_PLATE' | 'FIXED_EVENT'; defaultRate: number; city: string }) => void;
+  assignAgencyToEvent: (input: { eventBookingId: string; subEventId?: string; agencyId: string; headcountOrPlates: number; agreedRate: number; roleDescription: string }) => void;
+  addEquipmentItem: (input: { code: string; name: string; tamilName?: string; category: EquipmentCategory; ownership: 'OWN' | 'RENTED'; totalQuantity: number; rentalRatePerEvent: number; replacementCost: number; unit: string; storageLocation?: string }) => void;
+  dispatchEquipment: (input: { eventBookingId: string; vehicleNumber?: string; supervisorName: string; dispatchDate: string; expectedReturnDate: string; notes: string; lines: Array<{ equipmentItemId: string; dispatchedQty: number }> }) => ClientEquipmentDispatch;
+  returnEquipmentDispatch: (dispatchId: string, returnDate: string, lines: Array<{ equipmentItemId: string; returnedQty: number; damagedQty: number; missingQty: number }>, notes?: string) => void;
   addExpense: (exp: Omit<ClientExpense, 'id' | 'status'>) => void;
   approveExpense: (id: string) => void;
   addInvoice: (input: { companyId: string; period: string; dueDate: string; totalAmount: number }) => void;
@@ -735,12 +923,32 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
   const [recipes, setRecipes] = useState<ClientRecipe[]>((initial?.recipes as ClientRecipe[]) ?? SEED_RECIPES);
   const [menus, setMenus] = useState<ClientMenuSlot[]>((initial?.menus as ClientMenuSlot[]) ?? SEED_MENUS);
   const [inventory, setInventory] = useState<ClientInventoryItem[]>((initial?.inventory as ClientInventoryItem[]) ?? SEED_INVENTORY);
-  const [modules, setModules] = useState<ClientModule[]>((initial?.modules as ClientModule[]) ?? INITIAL_MODULES);
+  const [modules, setModules] = useState<ClientModule[]>(() => {
+    const saved = initial?.modules as ClientModule[] | undefined;
+    if (!saved) return INITIAL_MODULES;
+    const savedIds = new Set(saved.map((m) => m.moduleId));
+    const missing = INITIAL_MODULES.filter((m) => !savedIds.has(m.moduleId));
+    return missing.length > 0 ? [...saved, ...missing] : saved;
+  });
   const [purchaseRequests, setPurchaseRequests] = useState<ClientPurchaseRequest[]>((initial?.purchaseRequests as ClientPurchaseRequest[]) ?? SEED_PRs);
   const [mealCounts, setMealCounts] = useState<ClientMealCount[]>((initial?.mealCounts as ClientMealCount[]) ?? SEED_MEAL_COUNTS);
   const [productionPlans, setProductionPlans] = useState<ClientProductionPlan[]>((initial?.productionPlans as ClientProductionPlan[]) ?? SEED_PRODUCTION_PLANS);
   const [wastageLogs, setWastageLogs] = useState<ClientWastageLog[]>((initial?.wastageLogs as ClientWastageLog[]) ?? SEED_WASTAGE);
   const [employees, setEmployees] = useState<ClientEmployee[]>((initial?.employees as ClientEmployee[]) ?? SEED_EMPLOYEES);
+  const [crmLeads, setCrmLeads] = useState<ClientCrmLead[]>((initial?.crmLeads as ClientCrmLead[]) ?? SEED_CRM_LEADS);
+  const [crmActivities, setCrmActivities] = useState<ClientCrmActivity[]>((initial?.crmActivities as ClientCrmActivity[]) ?? SEED_CRM_ACTIVITIES);
+  const [crmProposals, setCrmProposals] = useState<ClientCrmProposal[]>((initial?.crmProposals as ClientCrmProposal[]) ?? SEED_CRM_PROPOSALS);
+  const [onboardings, setOnboardings] = useState<ClientOnboarding[]>((initial?.onboardings as ClientOnboarding[]) ?? SEED_ONBOARDINGS);
+  const [attendanceRecords, setAttendanceRecords] = useState<ClientAttendanceEntry[]>((initial?.attendanceRecords as ClientAttendanceEntry[]) ?? SEED_ATTENDANCE_RECORDS);
+  const [leaveRequests, setLeaveRequests] = useState<ClientLeaveRequest[]>((initial?.leaveRequests as ClientLeaveRequest[]) ?? SEED_LEAVE_REQUESTS);
+  const [shiftRosters, setShiftRosters] = useState<ClientShiftRoster[]>((initial?.shiftRosters as ClientShiftRoster[]) ?? SEED_SHIFT_ROSTERS);
+  const [salaryAdvances, setSalaryAdvances] = useState<ClientSalaryAdvance[]>((initial?.salaryAdvances as ClientSalaryAdvance[]) ?? SEED_SALARY_ADVANCES);
+  const [payrollRuns, setPayrollRuns] = useState<ClientPayrollRun[]>((initial?.payrollRuns as ClientPayrollRun[]) ?? SEED_PAYROLL_RUNS);
+  const [eventBookings, setEventBookings] = useState<ClientEventBooking[]>((initial?.eventBookings as ClientEventBooking[]) ?? SEED_EVENT_BOOKINGS);
+  const [equipmentItems, setEquipmentItems] = useState<ClientEquipmentItem[]>((initial?.equipmentItems as ClientEquipmentItem[]) ?? SEED_EQUIPMENT);
+  const [equipmentDispatches, setEquipmentDispatches] = useState<ClientEquipmentDispatch[]>((initial?.equipmentDispatches as ClientEquipmentDispatch[]) ?? SEED_EQUIPMENT_DISPATCHES);
+  const [agencies, setAgencies] = useState<ClientCateringAgency[]>((initial?.agencies as ClientCateringAgency[]) ?? SEED_AGENCIES);
+  const [agencyAllocations, setAgencyAllocations] = useState<ClientEventAgencyAllocation[]>((initial?.agencyAllocations as ClientEventAgencyAllocation[]) ?? SEED_AGENCY_ALLOCATIONS);
   const [expenses, setExpenses] = useState<ClientExpense[]>((initial?.expenses as ClientExpense[]) ?? SEED_EXPENSES);
   const [invoices, setInvoices] = useState<ClientInvoice[]>((initial?.invoices as ClientInvoice[]) ?? SEED_INVOICES);
   const [notifications, setNotifications] = useState<ClientNotification[]>((initial?.notifications as ClientNotification[]) ?? SEED_NOTIFICATIONS);
@@ -762,7 +970,10 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
         STORAGE_KEY,
         JSON.stringify({
           companies, foodItems, recipes, menus, inventory, modules, purchaseRequests,
-          mealCounts, productionPlans, wastageLogs, employees, expenses, invoices,
+          mealCounts, productionPlans, wastageLogs, employees, crmLeads, crmActivities,
+          crmProposals, onboardings, attendanceRecords, leaveRequests, shiftRosters,
+          salaryAdvances, payrollRuns, eventBookings, equipmentItems, equipmentDispatches,
+          agencies, agencyAllocations, expenses, invoices,
           notifications, rules, formFields, configVersions, workflows, uiLayout, auditLogs,
         }),
       );
@@ -771,7 +982,10 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
     }
   }, [
     companies, foodItems, recipes, menus, inventory, modules, purchaseRequests,
-    mealCounts, productionPlans, wastageLogs, employees, expenses, invoices,
+    mealCounts, productionPlans, wastageLogs, employees, crmLeads, crmActivities,
+    crmProposals, onboardings, attendanceRecords, leaveRequests, shiftRosters,
+    salaryAdvances, payrollRuns, eventBookings, equipmentItems, equipmentDispatches,
+    agencies, agencyAllocations, expenses, invoices,
     notifications, rules, formFields, configVersions, workflows, uiLayout, auditLogs,
   ]);
 
@@ -1040,6 +1254,694 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
     addAudit('employee-management', 'CREATE', `Onboarded staff "${emp.fullName}" (${emp.designation})`);
   };
 
+  const updateEmployee = (id: string, patch: Partial<ClientEmployee>) => {
+    setEmployees((prev) => prev.map((e) => (e.id === id ? { ...e, ...patch } : e)));
+    addAudit('employee-management', 'UPDATE', `Updated employee profile / salary structure (${id})`);
+  };
+
+  const exitEmployee = (id: string, exitReason: string, relievedAt: string) => {
+    const emp = employees.find((e) => e.id === id);
+    setEmployees((prev) => prev.map((e) => (e.id === id ? { ...e, status: 'EXITED', exitReason, relievedAt } : e)));
+    addAudit('employee-management', 'UPDATE', `Processed exit for ${emp?.fullName ?? id} (${exitReason}, relieved ${relievedAt})`);
+    addNotification('INFO', `Employee Offboarded: ${emp?.fullName ?? id}`, `Marked as EXITED effective ${relievedAt}. Excluded from future payroll runs.`);
+  };
+
+  // ---- CRM ----
+  const addCrmLead: ErpContextValue['addCrmLead'] = (input) => {
+    const now = new Date().toISOString().slice(0, 10);
+    const est = input.estimatedMonthlyValue > 0 ? input.estimatedMonthlyValue : input.expectedDailyMeals * 125 * 26;
+    const lead: ClientCrmLead = {
+      id: `lead-${Date.now()}`,
+      leadNumber: `LD-2026-${107 + crmLeads.length}`,
+      ...input,
+      estimatedMonthlyValue: est,
+      stage: 'NEW',
+      createdAt: now,
+      updatedAt: now,
+    };
+    setCrmLeads((prev) => [lead, ...prev]);
+    setCrmActivities((prev) => [
+      { id: `act-${Date.now()}`, leadId: lead.id, type: 'NOTE', summary: `Lead created (${input.source}, ${input.expectedDailyMeals} est. meals/day).`, createdBy: input.assignedTo, createdAt: new Date().toISOString().slice(0, 16).replace('T', ' ') },
+      ...prev,
+    ]);
+    addAudit('crm-management', 'CREATE', `Added CRM lead "${lead.companyName}" (${lead.leadNumber})`);
+    return lead;
+  };
+
+  const updateCrmLeadStage = (leadId: string, stage: CrmLeadStage, lostReason?: string) => {
+    const lead = crmLeads.find((l) => l.id === leadId);
+    if (!lead) return;
+    const prevStage = lead.stage;
+    setCrmLeads((prev) => prev.map((l) => (l.id === leadId ? { ...l, stage, lostReason: lostReason ?? l.lostReason, updatedAt: new Date().toISOString().slice(0, 10) } : l)));
+    setCrmActivities((prev) => [
+      { id: `act-${Date.now()}`, leadId, type: 'STAGE_CHANGE', summary: `Stage moved ${prevStage} → ${stage}${lostReason ? ` (${lostReason})` : ''}`, createdBy: 'CRM Team', createdAt: new Date().toISOString().slice(0, 16).replace('T', ' ') },
+      ...prev,
+    ]);
+    addAudit('crm-management', 'UPDATE', `Lead ${lead.companyName}: ${prevStage} → ${stage}`);
+  };
+
+  const addCrmActivity = (leadId: string, type: CrmActivityType, summary: string, dueDate?: string) => {
+    setCrmActivities((prev) => [
+      { id: `act-${Date.now()}`, leadId, type, summary, dueDate, createdBy: 'CRM Team', createdAt: new Date().toISOString().slice(0, 16).replace('T', ' ') },
+      ...prev,
+    ]);
+    addAudit('crm-management', 'CREATE', `Logged CRM ${type} activity on ${leadId}`);
+  };
+
+  const createCrmProposal: ErpContextValue['createCrmProposal'] = (leadId, input) => {
+    const perDay = input.breakfastRate * 0.4 + input.lunchRate + input.dinnerRate * 0.3 + input.snacksRate * 0.5;
+    const monthlyEstimatedValue = round2(input.expectedDailyMeals * perDay * input.serviceDaysPerMonth * (1 + input.taxPercent / 100));
+    const prp: ClientCrmProposal = {
+      id: `prp-${Date.now()}`,
+      proposalNumber: `PRP-2026-${203 + crmProposals.length}`,
+      leadId,
+      ...input,
+      monthlyEstimatedValue,
+      status: 'DRAFT',
+      createdAt: new Date().toISOString().slice(0, 10),
+    };
+    setCrmProposals((prev) => [prp, ...prev]);
+    setCrmLeads((prev) => prev.map((l) => (l.id === leadId ? { ...l, estimatedMonthlyValue: monthlyEstimatedValue, updatedAt: prp.createdAt } : l)));
+    setCrmActivities((prev) => [
+      { id: `act-${Date.now()}`, leadId, type: 'PROPOSAL', summary: `Created proposal ${prp.proposalNumber} (₹${monthlyEstimatedValue.toLocaleString('en-IN')}/mo incl. tax).`, createdBy: 'CRM Team', createdAt: new Date().toISOString().slice(0, 16).replace('T', ' ') },
+      ...prev,
+    ]);
+    addAudit('crm-management', 'CREATE', `Generated proposal ${prp.proposalNumber} (₹${monthlyEstimatedValue.toLocaleString('en-IN')}/mo)`);
+    return prp;
+  };
+
+  const updateCrmProposalStatus = (proposalId: string, status: ClientCrmProposal['status']) => {
+    const target = crmProposals.find((p) => p.id === proposalId);
+    setCrmProposals((prev) =>
+      prev.map((p) =>
+        p.id === proposalId
+          ? { ...p, status, sentAt: status === 'SENT' ? new Date().toISOString().slice(0, 10) : p.sentAt, acceptedAt: status === 'ACCEPTED' ? new Date().toISOString().slice(0, 10) : p.acceptedAt }
+          : p,
+      ),
+    );
+    if (target && status === 'SENT') {
+      updateCrmLeadStage(target.leadId, 'PROPOSAL_SENT');
+    }
+    if (target && status === 'ACCEPTED') {
+      updateCrmLeadStage(target.leadId, 'WON');
+    }
+  };
+
+  const convertLeadToCompany: ErpContextValue['convertLeadToCompany'] = (leadId, input) => {
+    const lead = crmLeads.find((l) => l.id === leadId);
+    if (!lead || lead.convertedCompanyId) return { ok: false };
+    const companyId = `cmp-${Date.now()}`;
+    const newCompany: ClientCompany = {
+      id: companyId,
+      code: input.companyCode.toUpperCase(),
+      name: lead.companyName,
+      industry: lead.industry,
+      contactName: lead.contactName,
+      contactEmail: lead.contactEmail || `ops@${input.companyCode.toLowerCase()}.com`,
+      contactPhone: lead.contactPhone,
+      coverImageUrl: '/images/veg-meals.jpg',
+      locations: [{ name: `${lead.city} Campus Mess`, city: lead.city, capacity: Math.round(lead.expectedDailyMeals * 1.25) }],
+      contractNumber: `CTR-${input.companyCode.toUpperCase()}-2027`,
+      contractEnd: '2027-12-31',
+      contractStatus: 'ACTIVE',
+      monthlyRevenue: Math.round(lead.estimatedMonthlyValue),
+      monthlyFoodCost: Math.round(lead.estimatedMonthlyValue * 0.48),
+      dailyMealAvg: lead.expectedDailyMeals,
+      paymentTermsDays: input.paymentTermsDays,
+      customAttributes: { convertedFromLead: lead.leadNumber, lunchRate: input.lunchRate, breakfastRate: input.breakfastRate },
+    };
+    setCompanies((prev) => [newCompany, ...prev]);
+    setCrmLeads((prev) => prev.map((l) => (l.id === leadId ? { ...l, stage: 'WON', convertedCompanyId: companyId } : l)));
+    setCrmActivities((prev) => [
+      { id: `act-${Date.now()}`, leadId, type: 'STAGE_CHANGE', summary: `Converted to Client Company ${newCompany.code} & Contract ${newCompany.contractNumber}.`, createdBy: 'CRM Team', createdAt: new Date().toISOString().slice(0, 16).replace('T', ' ') },
+      ...prev,
+    ]);
+    addAudit('crm-management', 'APPROVE', `Converted Won lead "${lead.companyName}" → Company ${newCompany.code}`);
+    addNotification('SUCCESS', `New Client Converted: ${lead.companyName}`, `Added to Companies & Contracts as ${newCompany.code}. Ready for menu planning & billing!`);
+    return { ok: true, companyName: lead.companyName };
+  };
+
+  // ---- Employee Onboarding ----
+  const addOnboarding: ErpContextValue['addOnboarding'] = (input) => {
+    const rec: ClientOnboarding = {
+      id: `onb-${Date.now()}`,
+      onboardingCode: `ONB-2026-${String(onboardings.length + 1).padStart(3, '0')}`,
+      ...input,
+      stage: 'OFFER_ACCEPTED',
+      tasks: createStandardOnboardingTasks(input.department, input.expectedJoinDate),
+      createdAt: new Date().toISOString().slice(0, 10),
+    };
+    setOnboardings((prev) => [rec, ...prev]);
+    addAudit('employee-onboarding', 'CREATE', `Started onboarding for ${rec.fullName} (${rec.designation}, ${rec.onboardingCode})`);
+    return rec;
+  };
+
+  const updateOnboardingTask: ErpContextValue['updateOnboardingTask'] = (onboardingId, taskId, status, documentRef, notes) => {
+    setOnboardings((prev) =>
+      prev.map((rec) => {
+        if (rec.id !== onboardingId) return rec;
+        const nextTasks = rec.tasks.map((t) =>
+          t.id === taskId
+            ? {
+                ...t,
+                status,
+                documentRef: documentRef !== undefined ? documentRef : t.documentRef,
+                notes: notes !== undefined ? notes : t.notes,
+                verifiedBy: status === 'VERIFIED' ? 'HR Manager' : t.verifiedBy,
+                verifiedAt: status === 'VERIFIED' ? new Date().toISOString().slice(0, 10) : t.verifiedAt,
+              }
+            : t,
+        );
+        const reqTasks = nextTasks.filter((t) => t.required);
+        const verifiedCount = reqTasks.filter((t) => t.status === 'VERIFIED').length;
+        const nextStage =
+          rec.stage === 'COMPLETED'
+            ? 'COMPLETED'
+            : verifiedCount === reqTasks.length && reqTasks.length > 0
+              ? 'READY_TO_ACTIVATE'
+              : nextTasks.some((t) => t.status === 'VERIFIED' || t.status === 'SUBMITTED')
+                ? 'VERIFICATION'
+                : 'DOCUMENTS_PENDING';
+        return { ...rec, tasks: nextTasks, stage: nextStage };
+      }),
+    );
+    addAudit('employee-onboarding', 'UPDATE', `Updated onboarding checklist task ${taskId} → ${status}`);
+  };
+
+  const activateOnboarding = (onboardingId: string, force = false) => {
+    const rec = onboardings.find((o) => o.id === onboardingId);
+    if (!rec) return { ok: false, message: 'Candidate not found' };
+    if (rec.employeeId) return { ok: true, message: `${rec.fullName} is already activated.` };
+    const missing = rec.tasks.filter((t) => t.required && t.status !== 'VERIFIED');
+    if (missing.length > 0 && !force) {
+      return { ok: false, message: `Verify remaining mandatory checks first: ${missing.map((m) => m.title).join(', ')}` };
+    }
+    const empCode = `EMP-${String(employees.length + 1).padStart(3, '0')}`;
+    const newEmp: ClientEmployee = {
+      id: `emp-${Date.now()}`,
+      employeeCode: empCode,
+      fullName: rec.fullName,
+      designation: rec.designation,
+      department: rec.department,
+      locationLabel: rec.locationLabel,
+      phone: rec.phone,
+      email: rec.email,
+      employmentType: rec.employmentType,
+      shift: rec.shift,
+      monthlySalary: rec.offeredMonthlySalary,
+      basicPct: 50,
+      hraPct: 20,
+      conveyanceFixed: rec.offeredMonthlySalary > 21000 ? 1600 : 1000,
+      pfApplicable: true,
+      esiApplicable: rec.offeredMonthlySalary <= 21000,
+      bankName: rec.bankName,
+      bankAccountNumber: rec.bankAccountNumber,
+      bankIfsc: rec.bankIfsc,
+      panNumber: rec.panNumber,
+      emergencyContact: rec.emergencyContact,
+      onboardingId: rec.id,
+      joinedAt: rec.expectedJoinDate,
+      attendanceRatePct: 100,
+      status: 'ACTIVE',
+    };
+    setEmployees((prev) => [newEmp, ...prev]);
+    setOnboardings((prev) =>
+      prev.map((o) => (o.id === onboardingId ? { ...o, stage: 'COMPLETED', employeeId: newEmp.id, completedAt: new Date().toISOString().slice(0, 10) } : o)),
+    );
+    addAudit('employee-onboarding', 'APPROVE', `Activated ${rec.fullName} as ${empCode} — synced to Employees, Attendance & Payroll`);
+    addNotification('SUCCESS', `Employee Activated: ${rec.fullName}`, `${empCode} (${rec.department}) is now active for attendance and payroll.`);
+    return { ok: true, message: `${rec.fullName} activated as ${empCode}` };
+  };
+
+  // ---- Attendance, Shifts & Leave ----
+  const refreshAttendanceRate = (records: ClientAttendanceEntry[], employeeId: string, month: string) => {
+    const rows = records.filter((a) => a.employeeId === employeeId && a.attendanceDate.startsWith(month) && a.status !== 'WEEKLY_OFF' && a.status !== 'HOLIDAY');
+    if (rows.length === 0) return;
+    const score = rows.reduce((s, r) => s + (r.status === 'PRESENT' || r.status === 'LATE' ? 1 : r.status === 'HALF_DAY' ? 0.5 : 0), 0);
+    const pct = Math.round((score / rows.length) * 100);
+    setEmployees((prev) => prev.map((e) => (e.id === employeeId ? { ...e, attendanceRatePct: pct } : e)));
+  };
+
+  const markAttendance = (entry: Omit<ClientAttendanceEntry, 'id' | 'markedBy'>) => {
+    setAttendanceRecords((prev) => {
+      const idx = prev.findIndex((a) => a.employeeId === entry.employeeId && a.attendanceDate === entry.attendanceDate);
+      const nextEntry: ClientAttendanceEntry = {
+        id: idx >= 0 ? prev[idx].id : `att-${entry.employeeId}-${entry.attendanceDate}`,
+        ...entry,
+        markedBy: 'owner@annapoorna-erp.com',
+      };
+      const updated = idx >= 0 ? prev.map((x, i) => (i === idx ? nextEntry : x)) : [nextEntry, ...prev];
+      refreshAttendanceRate(updated, entry.employeeId, entry.attendanceDate.slice(0, 7));
+      return updated;
+    });
+  };
+
+  const bulkMarkAllPresent = (date: string, shift: ShiftType) => {
+    const active = employees.filter((e) => e.status !== 'EXITED');
+    setAttendanceRecords((prev) => {
+      const filtered = prev.filter((a) => a.attendanceDate !== date);
+      const added: ClientAttendanceEntry[] = active.map((e) => ({
+        id: `att-${e.id}-${date}`,
+        employeeId: e.id,
+        attendanceDate: date,
+        status: 'PRESENT' as AttendanceStatus,
+        shift: shift || e.shift || 'MORNING',
+        checkInTime: '06:30',
+        checkOutTime: '15:00',
+        overtimeHours: 0,
+        lateMinutes: 0,
+        markedBy: 'bulk-supervisor',
+      }));
+      return [...added, ...filtered];
+    });
+    addAudit('attendance-management', 'CREATE', `Bulk marked ${active.length} staff PRESENT for ${date}`);
+  };
+
+  const assignShiftRoster: ErpContextValue['assignShiftRoster'] = (input) => {
+    setShiftRosters((prev) => {
+      const idx = prev.findIndex((r) => r.employeeId === input.employeeId && r.rosterDate === input.rosterDate);
+      const rec: ClientShiftRoster = { id: idx >= 0 ? prev[idx].id : `shf-${Date.now()}-${input.employeeId}`, ...input };
+      return idx >= 0 ? prev.map((x, i) => (i === idx ? rec : x)) : [rec, ...prev];
+    });
+    addAudit('attendance-management', 'UPDATE', `Assigned ${input.shift} shift to ${input.employeeId} on ${input.rosterDate}`);
+  };
+
+  const addLeaveRequest: ErpContextValue['addLeaveRequest'] = (input) => {
+    const days = Math.max(1, enumerateDates(input.startDate, input.endDate).length);
+    const rec: ClientLeaveRequest = {
+      id: `lv-${Date.now()}`,
+      requestNumber: `LV-2026-${43 + leaveRequests.length}`,
+      ...input,
+      totalDays: days,
+      isPaid: input.leaveType !== 'UNPAID',
+      status: 'PENDING',
+      createdAt: new Date().toISOString().slice(0, 10),
+    };
+    setLeaveRequests((prev) => [rec, ...prev]);
+    addAudit('leave-management', 'CREATE', `Leave request ${rec.requestNumber} (${rec.leaveType}, ${days}d) submitted`);
+    if (days > 3) {
+      addNotification('WARNING', 'Long Leave Approval Needed', `${rec.requestNumber} exceeds 3 days — HR/Operations Manager review required.`);
+    }
+  };
+
+  const decideLeaveRequest = (id: string, decision: 'APPROVED' | 'REJECTED', note?: string) => {
+    const target = leaveRequests.find((l) => l.id === id);
+    if (!target) return;
+    setLeaveRequests((prev) =>
+      prev.map((l) =>
+        l.id === id
+          ? { ...l, status: decision, approvedBy: 'owner@annapoorna-erp.com', approvedAt: new Date().toISOString().slice(0, 10), rejectionNote: note }
+          : l,
+      ),
+    );
+    if (decision === 'APPROVED') {
+      const emp = employees.find((e) => e.id === target.employeeId);
+      for (const dateStr of enumerateDates(target.startDate, target.endDate)) {
+        markAttendance({
+          employeeId: target.employeeId,
+          attendanceDate: dateStr,
+          status: target.isPaid ? 'ON_LEAVE' : 'ABSENT',
+          shift: emp?.shift ?? 'MORNING',
+          overtimeHours: 0,
+          lateMinutes: 0,
+          notes: `${target.leaveType} Leave (${target.requestNumber})`,
+        });
+      }
+      addNotification('INFO', `Leave Approved & Synced: ${target.requestNumber}`, `${target.totalDays} day(s) auto-updated in Attendance muster roll.`);
+    }
+    addAudit('leave-management', decision === 'APPROVED' ? 'APPROVE' : 'REJECT', `${decision} leave request ${target.requestNumber}`);
+  };
+
+  // ---- Advances & Payroll ----
+  const addSalaryAdvance: ErpContextValue['addSalaryAdvance'] = (input) => {
+    const adv: ClientSalaryAdvance = {
+      id: `adv-${Date.now()}`,
+      advanceNumber: `ADV-2026-${13 + salaryAdvances.length}`,
+      ...input,
+      balanceAmount: input.amount,
+      requestedDate: new Date().toISOString().slice(0, 10),
+      status: 'PENDING',
+    };
+    setSalaryAdvances((prev) => [adv, ...prev]);
+    addAudit('salary-management', 'CREATE', `Salary advance ${adv.advanceNumber} requested (₹${adv.amount.toLocaleString('en-IN')})`);
+  };
+
+  const decideSalaryAdvance = (id: string, decision: 'APPROVED' | 'REJECTED') => {
+    setSalaryAdvances((prev) =>
+      prev.map((a) => (a.id === id ? { ...a, status: decision, approvedBy: 'owner@annapoorna-erp.com', approvedAt: new Date().toISOString().slice(0, 10) } : a)),
+    );
+    addAudit('salary-management', decision === 'APPROVED' ? 'APPROVE' : 'REJECT', `${decision} salary advance ${id}`);
+  };
+
+  const generatePayrollRun = (payrollMonth: string, workingDays: number, overtimeMultiplier = 1.5, notes?: string): ClientPayrollRun => {
+    const existingPaid = payrollRuns.find((r) => r.payrollMonth === payrollMonth && r.status === 'PAID');
+    if (existingPaid) return existingPaid;
+    const run = buildPayrollRun({
+      employees,
+      attendance: attendanceRecords,
+      leaves: leaveRequests,
+      advances: salaryAdvances,
+      payrollMonth,
+      workingDays,
+      overtimeMultiplier,
+      notes,
+    });
+    setPayrollRuns((prev) => [run, ...prev.filter((r) => r.payrollMonth !== payrollMonth)]);
+    addAudit('salary-management', 'CREATE', `Generated payroll run ${run.runNumber} (${run.totalEmployees} staff, Net ₹${run.totalNetPayable.toLocaleString('en-IN')})`);
+    addNotification('INFO', `Payroll Calculated: ${run.runNumber}`, `Ready for review & Owner approval (Net ₹${run.totalNetPayable.toLocaleString('en-IN')}).`);
+    return run;
+  };
+
+  const adjustPayrollItem: ErpContextValue['adjustPayrollItem'] = (runId, itemId, patch) => {
+    setPayrollRuns((prev) =>
+      prev.map((run) => {
+        if (run.id !== runId || (run.status !== 'DRAFT' && run.status !== 'CALCULATED')) return run;
+        const items = run.items.map((item) => {
+          if (item.id !== itemId) return item;
+          const bonus = patch.bonus !== undefined ? round2(patch.bonus) : item.bonus;
+          const otherDeductions = patch.otherDeductions !== undefined ? round2(patch.otherDeductions) : item.otherDeductions;
+          const tdsDeduction = patch.tdsDeduction !== undefined ? round2(patch.tdsDeduction) : item.tdsDeduction;
+          const overtimeHours = patch.overtimeHours !== undefined ? patch.overtimeHours : item.overtimeHours;
+          const hourlyRate = item.baseSalary / Math.max(1, item.workingDays * 8);
+          const overtimePay = patch.overtimeHours !== undefined ? round2(hourlyRate * run.overtimeMultiplier * overtimeHours) : item.overtimePay;
+          const grossEarnings = round2(item.basicPay + item.hraPay + item.conveyanceAllowance + item.specialAllowance + overtimePay + bonus);
+          const deductions = round2(item.pfDeduction + item.esiDeduction + item.ptDeduction + tdsDeduction + item.lopDeduction + item.advanceRecovery + otherDeductions);
+          const netPayable = round2(Math.max(0, grossEarnings - deductions));
+          return { ...item, bonus, otherDeductions, tdsDeduction, overtimeHours, overtimePay, grossEarnings, deductions, netPayable, remarks: patch.remarks ?? item.remarks };
+        });
+        return recomputePayrollRunTotals({ ...run, items });
+      }),
+    );
+  };
+
+  const submitPayrollRun = (runId: string) => {
+    setPayrollRuns((prev) =>
+      prev.map((r) => (r.id === runId ? { ...r, status: 'PENDING_APPROVAL', items: r.items.map((i) => ({ ...i, status: 'PENDING_APPROVAL' })) } : r)),
+    );
+    addAudit('salary-management', 'UPDATE', `Submitted payroll run ${runId} for Owner approval`);
+  };
+
+  const approvePayrollRun = (runId: string) => {
+    const target = payrollRuns.find((r) => r.id === runId);
+    if (!target) return;
+    setPayrollRuns((prev) =>
+      prev.map((r) =>
+        r.id === runId
+          ? { ...r, status: 'APPROVED', approvedBy: 'owner@annapoorna-erp.com', approvedAt: new Date().toISOString().slice(0, 10), items: r.items.map((i) => ({ ...i, status: 'APPROVED' })) }
+          : r,
+      ),
+    );
+    const expExists = expenses.some((e) => e.description.includes(target.runNumber));
+    if (!expExists) {
+      setExpenses((prev) => [
+        {
+          id: `exp-pay-${target.id}`,
+          category: 'SALARIES',
+          description: `Monthly Payroll ${target.runNumber} (${target.payrollMonth}) — ${target.totalEmployees} staff`,
+          amount: Math.round(target.totalNetPayable + target.employerPfTotal + target.employerEsiTotal),
+          expenseDate: new Date().toISOString().slice(0, 10),
+          status: 'APPROVED',
+        },
+        ...prev,
+      ]);
+    }
+    addAudit('salary-management', 'APPROVE', `Approved payroll ${target.runNumber} & posted Expense entry (₹${target.totalNetPayable.toLocaleString('en-IN')} net)`);
+    addNotification('SUCCESS', `Payroll Approved: ${target.runNumber}`, `Approved & posted to Expenses. Ready for NEFT bank disbursement.`);
+  };
+
+  const markPayrollRunPaid = (runId: string, paymentMethod: string, bankBatchRef?: string) => {
+    const target = payrollRuns.find((r) => r.id === runId);
+    if (!target || target.status !== 'APPROVED') return;
+    const batchRef = bankBatchRef || `NEFT-${target.payrollMonth.replace('-', '')}-${Math.random().toString(36).slice(2, 7).toUpperCase()}`;
+    const paidAt = new Date().toISOString().slice(0, 10);
+
+    setPayrollRuns((prev) =>
+      prev.map((r) =>
+        r.id === runId
+          ? {
+              ...r,
+              status: 'PAID',
+              paymentMethod,
+              bankBatchRef: batchRef,
+              paidAt,
+              items: r.items.map((i) => ({ ...i, status: 'PAID', paidAt, paymentRef: `${batchRef}-${i.employeeCode}` })),
+            }
+          : r,
+      ),
+    );
+
+    setSalaryAdvances((prev) =>
+      prev.map((adv) => {
+        const line = target.items.find((i) => i.employeeId === adv.employeeId && i.advanceRecovery > 0);
+        if (!line || (adv.status !== 'APPROVED' && adv.status !== 'RECOVERING')) return adv;
+        const balanceAmount = round2(Math.max(0, adv.balanceAmount - line.advanceRecovery));
+        return { ...adv, balanceAmount, status: balanceAmount <= 0 ? 'RECOVERED' : 'RECOVERING' };
+      }),
+    );
+
+    addAudit('salary-management', 'EXECUTE', `Disbursed payroll ${target.runNumber} via ${paymentMethod} (Batch ${batchRef}). Advance balances updated.`);
+    addNotification('SUCCESS', `Payroll Disbursed: ${target.runNumber}`, `Batch ${batchRef} completed! Payslips & NEFT export ready.`);
+  };
+
+  // ---- Hybrid Event / Wedding Catering, Crockery Gate Pass & Agencies ----
+  const addEventBooking: ErpContextValue['addEventBooking'] = (input) => {
+    const rec = recalcEventTotals({
+      id: `evt-${Date.now()}`,
+      bookingNumber: `EVT-2027-${String(eventBookings.length + 1).padStart(3, '0')}`,
+      ...input,
+      status: input.advanceReceived > 0 ? 'CONFIRMED' : 'ENQUIRY',
+      subtotal: 0,
+      taxAmount: 0,
+      totalAmount: 0,
+      subEvents: input.subEvents.map((se, idx) => ({ ...se, id: `sub-${Date.now()}-${idx}` })),
+      createdAt: new Date().toISOString().slice(0, 10),
+    });
+    setEventBookings((prev) => [rec, ...prev]);
+    addAudit('event-booking-management', 'CREATE', `Booked event "${rec.title}" (${rec.bookingNumber}, ${rec.subEvents.length} functions)`);
+    addNotification('SUCCESS', `Event Booking Created: ${rec.bookingNumber}`, `${rec.title} — ${rec.startDate} to ${rec.endDate} (${formatSimpleINR(rec.totalAmount)})`);
+    return rec;
+  };
+
+  const formatSimpleINR = (v: number) => `₹${Math.round(v).toLocaleString('en-IN')}`;
+
+  const addSubEvent = (bookingId: string, sub: Omit<ClientSubEvent, 'id'>) => {
+    setEventBookings((prev) =>
+      prev.map((b) =>
+        b.id === bookingId
+          ? recalcEventTotals({ ...b, subEvents: [...b.subEvents, { ...sub, id: `sub-${Date.now()}` }] })
+          : b,
+      ),
+    );
+    addAudit('event-booking-management', 'UPDATE', `Added sub-event "${sub.title}" to booking ${bookingId}`);
+  };
+
+  const toggleSubEventDish = (bookingId: string, subEventId: string, foodItemId: string) => {
+    setEventBookings((prev) =>
+      prev.map((b) => {
+        if (b.id !== bookingId) return b;
+        return {
+          ...b,
+          subEvents: b.subEvents.map((se) => {
+            if (se.id !== subEventId) return se;
+            const has = se.foodItemIds.includes(foodItemId);
+            return { ...se, foodItemIds: has ? se.foodItemIds.filter((id) => id !== foodItemId) : [...se.foodItemIds, foodItemId] };
+          }),
+        };
+      }),
+    );
+  };
+
+  const updateEventStatus = (bookingId: string, status: EventBookingStatus, advanceReceived?: number) => {
+    setEventBookings((prev) =>
+      prev.map((b) =>
+        b.id === bookingId ? { ...b, status, advanceReceived: advanceReceived !== undefined ? advanceReceived : b.advanceReceived } : b,
+      ),
+    );
+    addAudit('event-booking-management', 'UPDATE', `Updated event ${bookingId} status → ${status}`);
+  };
+
+  const createEventShortagePR = (bookingId: string) => {
+    const booking = eventBookings.find((b) => b.id === bookingId);
+    if (!booking) return { ok: false, message: 'Event booking not found' };
+    const sheet = computeEventRawMaterials(booking, recipes, inventory);
+    const shortages = sheet.lines.filter((l) => l.shortageQty > 0);
+    if (shortages.length === 0) return { ok: true, message: 'All ingredients for this event are currently in stock!' };
+    const pr = createPurchaseRequest({
+      source: 'EVENT_SHORTAGE',
+      neededByDate: booking.startDate,
+      items: shortages.map((s) => ({
+        inventoryItemId: s.inventoryItemId,
+        itemName: s.itemName,
+        requestedQty: s.shortageQty,
+        unit: s.unit,
+        estimatedUnitPrice: s.unitCost,
+      })),
+    });
+    return { ok: true, message: `Created shortage ${pr.requestNumber} for ${shortages.length} items (${formatSimpleINR(pr.totalEstimatedAmount)}). View in Purchase!` };
+  };
+
+  const generateEventInvoice = (bookingId: string) => {
+    const booking = eventBookings.find((b) => b.id === bookingId);
+    if (!booking) return { ok: false };
+    const existingCmp = companies.find((c) => c.name.toLowerCase() === booking.clientName.toLowerCase()) ?? companies[0];
+    const invNum = `INV-EVT-${416 + invoices.length}`;
+    const inv: ClientInvoice = {
+      id: `invce-evt-${Date.now()}`,
+      invoiceNumber: invNum,
+      companyId: existingCmp?.id ?? 'cmp-abc',
+      period: `${booking.bookingNumber} (${booking.title.slice(0, 22)})`,
+      dueDate: booking.endDate,
+      totalAmount: booking.totalAmount,
+      paidAmount: Math.min(booking.totalAmount, booking.advanceReceived),
+      status: booking.advanceReceived >= booking.totalAmount ? 'PAID' : booking.advanceReceived > 0 ? 'PARTIAL' : 'ISSUED',
+      ruleVersion: 1,
+    };
+    setInvoices((prev) => [inv, ...prev]);
+    setEventBookings((prev) => prev.map((b) => (b.id === bookingId ? { ...b, invoiceId: inv.id } : b)));
+    addAudit('event-booking-management', 'CREATE', `Generated event invoice ${invNum} for ${booking.title} (${formatSimpleINR(booking.totalAmount)})`);
+    addNotification('SUCCESS', `Event Invoice Generated: ${invNum}`, `Linked advance ${formatSimpleINR(booking.advanceReceived)}. Visible in Billing & Payments.`);
+    return { ok: true, invoiceNumber: invNum };
+  };
+
+  const addAgency: ErpContextValue['addAgency'] = (input) => {
+    const ag: ClientCateringAgency = {
+      id: `ag-${Date.now()}`,
+      code: `AG-${String(agencies.length + 1).padStart(2, '0')}`,
+      ...input,
+      rating: 4.5,
+    };
+    setAgencies((prev) => [ag, ...prev]);
+    addAudit('event-booking-management', 'CREATE', `Registered external agency "${ag.name}" (${ag.category})`);
+  };
+
+  const assignAgencyToEvent: ErpContextValue['assignAgencyToEvent'] = (input) => {
+    const ag = agencies.find((a) => a.id === input.agencyId);
+    if (!ag) return;
+    const totalCost = round2(input.headcountOrPlates * input.agreedRate);
+    const alloc: ClientEventAgencyAllocation = {
+      id: `al-${Date.now()}`,
+      ...input,
+      agencyName: ag.name,
+      totalCost,
+      status: 'CONFIRMED',
+    };
+    setAgencyAllocations((prev) => [alloc, ...prev]);
+    setExpenses((prev) => [
+      {
+        id: `exp-ag-${alloc.id}`,
+        category: 'EXTERNAL_AGENCY',
+        description: `${ag.name} — ${input.roleDescription} (${input.eventBookingId})`,
+        amount: Math.round(totalCost),
+        expenseDate: new Date().toISOString().slice(0, 10),
+        status: 'SUBMITTED',
+      },
+      ...prev,
+    ]);
+    addAudit('event-booking-management', 'CREATE', `Assigned ${ag.name} (${formatSimpleINR(totalCost)}) to event ${input.eventBookingId}`);
+  };
+
+  const addEquipmentItem: ErpContextValue['addEquipmentItem'] = (input) => {
+    const item: ClientEquipmentItem = {
+      id: `eq-${Date.now()}`,
+      ...input,
+      availableQuantity: input.totalQuantity,
+    };
+    setEquipmentItems((prev) => [item, ...prev]);
+    addAudit('equipment-management', 'CREATE', `Added equipment "${item.name}" (${item.totalQuantity} ${item.unit})`);
+  };
+
+  const dispatchEquipment: ErpContextValue['dispatchEquipment'] = (input) => {
+    const lines = input.lines.map((l) => {
+      const item = equipmentItems.find((e) => e.id === l.equipmentItemId);
+      return {
+        equipmentItemId: l.equipmentItemId,
+        itemName: item?.name ?? l.equipmentItemId,
+        tamilName: item?.tamilName,
+        dispatchedQty: l.dispatchedQty,
+        returnedQty: 0,
+        damagedQty: 0,
+        missingQty: 0,
+        rentalCharge: round2((item?.rentalRatePerEvent ?? 0) * l.dispatchedQty),
+        breakageCost: 0,
+      };
+    });
+    setEquipmentItems((prev) =>
+      prev.map((item) => {
+        const match = input.lines.find((l) => l.equipmentItemId === item.id);
+        return match ? { ...item, availableQuantity: Math.max(0, item.availableQuantity - match.dispatchedQty) } : item;
+      }),
+    );
+    const dsp: ClientEquipmentDispatch = {
+      id: `dsp-${Date.now()}`,
+      challanNumber: `GP-2027-${String(equipmentDispatches.length + 42).padStart(4, '0')}`,
+      eventBookingId: input.eventBookingId,
+      vehicleNumber: input.vehicleNumber,
+      supervisorName: input.supervisorName,
+      dispatchDate: input.dispatchDate,
+      expectedReturnDate: input.expectedReturnDate,
+      status: 'DISPATCHED',
+      rentalTotal: round2(lines.reduce((s, l) => s + l.rentalCharge, 0)),
+      breakageCharge: 0,
+      notes: input.notes,
+      lines,
+    };
+    setEquipmentDispatches((prev) => [dsp, ...prev]);
+    addAudit('equipment-management', 'CREATE', `Issued Gate Pass ${dsp.challanNumber} (${lines.length} items)`);
+    addNotification('INFO', `Equipment Dispatched: ${dsp.challanNumber}`, `Supervisor ${dsp.supervisorName} — ${lines.length} line items issued.`);
+    return dsp;
+  };
+
+  const returnEquipmentDispatch: ErpContextValue['returnEquipmentDispatch'] = (dispatchId, returnDate, lines, notes) => {
+    const existing = equipmentDispatches.find((d) => d.id === dispatchId);
+    if (!existing) return;
+    let totalBreakage = 0;
+    let allReturned = true;
+    const nextLines = existing.lines.map((line) => {
+      const upd = lines.find((u) => u.equipmentItemId === line.equipmentItemId);
+      if (!upd) return line;
+      const eq = equipmentItems.find((e) => e.id === line.equipmentItemId);
+      const breakageCost = round2((upd.damagedQty + upd.missingQty) * (eq?.replacementCost ?? 500));
+      totalBreakage += breakageCost;
+      if (upd.returnedQty + upd.damagedQty + upd.missingQty < line.dispatchedQty) allReturned = false;
+      return { ...line, ...upd, breakageCost };
+    });
+
+    setEquipmentItems((prev) =>
+      prev.map((item) => {
+        const prevLine = existing.lines.find((l) => l.equipmentItemId === item.id);
+        const upd = lines.find((u) => u.equipmentItemId === item.id);
+        if (!prevLine || !upd) return item;
+        const delta = Math.max(0, upd.returnedQty - prevLine.returnedQty);
+        return { ...item, availableQuantity: Math.min(item.totalQuantity, item.availableQuantity + delta) };
+      }),
+    );
+
+    setEquipmentDispatches((prev) =>
+      prev.map((d) =>
+        d.id === dispatchId
+          ? { ...d, returnDate, lines: nextLines, breakageCharge: round2(totalBreakage), notes: notes ?? d.notes, status: allReturned ? 'RETURNED' : 'PARTIAL_RETURN' }
+          : d,
+      ),
+    );
+    if (totalBreakage > 0) {
+      setExpenses((prev) => [
+        {
+          id: `exp-brk-${Date.now()}`,
+          category: 'CROCKERY_BREAKAGE',
+          description: `Breakage/Missing items on Gate Pass ${existing.challanNumber}`,
+          amount: Math.round(totalBreakage),
+          expenseDate: returnDate,
+          status: 'SUBMITTED',
+        },
+        ...prev,
+      ]);
+      addNotification('WARNING', `Breakage Recorded: ${existing.challanNumber}`, `₹${Math.round(totalBreakage).toLocaleString('en-IN')} added to Event P&L & Expenses.`);
+    } else {
+      addNotification('SUCCESS', `Gate Pass Returned Intact: ${existing.challanNumber}`, 'All vessels/crockery restored to available stock.');
+    }
+    addAudit('equipment-management', 'UPDATE', `Processed return for ${existing.challanNumber} (Breakage ₹${Math.round(totalBreakage).toLocaleString('en-IN')})`);
+  };
+
   const addExpense = (exp: Omit<ClientExpense, 'id' | 'status'>) => {
     setExpenses((prev) => [{ ...exp, id: `exp-${Date.now()}`, status: 'SUBMITTED' }, ...prev]);
     addAudit('expense-management', 'CREATE', `Submitted expense "${exp.description}" (₹${exp.amount.toLocaleString('en-IN')})`);
@@ -1194,6 +2096,20 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
     setProductionPlans(SEED_PRODUCTION_PLANS);
     setWastageLogs(SEED_WASTAGE);
     setEmployees(SEED_EMPLOYEES);
+    setCrmLeads(SEED_CRM_LEADS);
+    setCrmActivities(SEED_CRM_ACTIVITIES);
+    setCrmProposals(SEED_CRM_PROPOSALS);
+    setOnboardings(SEED_ONBOARDINGS);
+    setAttendanceRecords(SEED_ATTENDANCE_RECORDS);
+    setLeaveRequests(SEED_LEAVE_REQUESTS);
+    setShiftRosters(SEED_SHIFT_ROSTERS);
+    setSalaryAdvances(SEED_SALARY_ADVANCES);
+    setPayrollRuns(SEED_PAYROLL_RUNS);
+    setEventBookings(SEED_EVENT_BOOKINGS);
+    setEquipmentItems(SEED_EQUIPMENT);
+    setEquipmentDispatches(SEED_EQUIPMENT_DISPATCHES);
+    setAgencies(SEED_AGENCIES);
+    setAgencyAllocations(SEED_AGENCY_ALLOCATIONS);
     setExpenses(SEED_EXPENSES);
     setInvoices(SEED_INVOICES);
     setNotifications(SEED_NOTIFICATIONS);
@@ -1208,13 +2124,24 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
     <ErpContext.Provider
       value={{
         darkMode, toggleDarkMode, apiMode, companies, foodItems, recipes, menus, inventory, modules,
-        purchaseRequests, mealCounts, productionPlans, wastageLogs, employees, expenses, invoices,
+        purchaseRequests, mealCounts, productionPlans, wastageLogs, employees, crmLeads, crmActivities,
+        crmProposals, onboardings, attendanceRecords, leaveRequests, shiftRosters,
+        salaryAdvances, payrollRuns, eventBookings, equipmentItems, equipmentDispatches,
+        agencies, agencyAllocations, expenses, invoices,
         notifications, rules, formFields, configVersions, workflows, uiLayout, auditLogs,
         addAudit, addNotification, markAllNotificationsRead, addCompany, addFoodItem,
         toggleFoodAvailability, deleteFoodItem, addRecipe, updateRecipe, deleteRecipe, duplicateRecipe,
         assignFoodToMenu, removeFoodFromMenu, publishCompanyMenus, addInventoryItem, adjustInventoryStock,
         createPurchaseRequest, approvePR, receivePurchaseOrder, addMealCount, approveMealCount,
-        advanceProductionStatus, logWastage, addEmployee, addExpense, approveExpense,
+        advanceProductionStatus, logWastage, addEmployee, updateEmployee, exitEmployee,
+        addCrmLead, updateCrmLeadStage, addCrmActivity, createCrmProposal, updateCrmProposalStatus,
+        convertLeadToCompany, addOnboarding, updateOnboardingTask, activateOnboarding,
+        markAttendance, bulkMarkAllPresent, assignShiftRoster, addLeaveRequest, decideLeaveRequest,
+        addSalaryAdvance, decideSalaryAdvance, generatePayrollRun, adjustPayrollItem,
+        submitPayrollRun, approvePayrollRun, markPayrollRunPaid, addEventBooking, addSubEvent,
+        toggleSubEventDish, updateEventStatus, createEventShortagePR, generateEventInvoice,
+        addAgency, assignAgencyToEvent, addEquipmentItem, dispatchEquipment, returnEquipmentDispatch,
+        addExpense, approveExpense,
         addInvoice, approveInvoice, recordPayment, toggleModule, addRule, addFormField,
         removeFormField, moveFormField, rollbackConfig, saveWorkflowVersion, rollbackWorkflow,
         updateWidgets, restoreDefaultLayout, resetDemoData,

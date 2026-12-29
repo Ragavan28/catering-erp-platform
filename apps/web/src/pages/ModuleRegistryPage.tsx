@@ -20,7 +20,7 @@ export function ModuleRegistryPage() {
     <div>
       <PageHeader
         title="Dynamic Module Registry"
-        description="29 pluggable ERP modules governed by an acyclic dependency DAG. Disabling a module preserves all data and warns on active dependents."
+        description={`${modules.length} pluggable ERP modules governed by an acyclic dependency DAG. Disabling a module preserves all data and warns on active dependents.`}
         actions={
           <Badge variant="success">
             <Boxes className="h-3.5 w-3.5" /> {modules.filter((m) => m.status === 'ACTIVE').length} / {modules.length} Active

@@ -1104,29 +1104,179 @@ model GoodsReceipt {
 }
 
 // ============================================================================
-// WORKFORCE: EMPLOYEES, ATTENDANCE, SALARY & EXPENSES
+// CRM: LEADS, ACTIVITIES & PROPOSALS
 // ============================================================================
 
-model Employee {
+model CrmLead {
+  id                    String        @id @default(cuid())
+  tenantId              String
+  leadNumber            String
+  companyName           String
+  industry              String
+  contactName           String
+  contactEmail          String?
+  contactPhone          String
+  city                  String        @default("Chennai")
+  stage                 String        @default("NEW")
+  source                String        @default("WEBSITE")
+  expectedDailyMeals    Int           @default(250)
+  estimatedMonthlyValue Decimal       @default(0) @db.Decimal(14, 2)
+  assignedTo            String?
+  tastingDate           DateTime?
+  nextFollowUpDate      DateTime?
+  lostReason            String?
+  convertedCompanyId    String?
+  notes                 String?
+  customAttributes      Json          @default("{}")
+  createdAt             DateTime      @default(now())
+  updatedAt             DateTime      @updatedAt
+
+  activities CrmActivity[]
+  proposals  CrmProposal[]
+
+  @@unique([tenantId, leadNumber])
+  @@index([tenantId, stage])
+}
+
+model CrmActivity {
+  id          String    @id @default(cuid())
+  tenantId    String
+  leadId      String
+  type        String
+  summary     String
+  dueDate     DateTime?
+  completedAt DateTime?
+  createdBy   String?
+  createdAt   DateTime  @default(now())
+
+  lead CrmLead @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, leadId, createdAt])
+}
+
+model CrmProposal {
+  id                    String    @id @default(cuid())
+  tenantId              String
+  proposalNumber        String
+  leadId                String
+  breakfastRate         Decimal   @default(0) @db.Decimal(14, 2)
+  lunchRate             Decimal   @default(0) @db.Decimal(14, 2)
+  dinnerRate            Decimal   @default(0) @db.Decimal(14, 2)
+  snacksRate            Decimal   @default(0) @db.Decimal(14, 2)
+  expectedDailyMeals    Int
+  serviceDaysPerMonth   Int       @default(26)
+  taxPercent            Decimal   @default(5) @db.Decimal(5, 2)
+  monthlyEstimatedValue Decimal   @db.Decimal(14, 2)
+  validUntil            DateTime
+  status                String    @default("DRAFT")
+  sentAt                DateTime?
+  acceptedAt            DateTime?
+  notes                 String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  lead CrmLead @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, proposalNumber])
+  @@index([tenantId, leadId, status])
+}
+
+// ============================================================================
+// WORKFORCE: ONBOARDING, EMPLOYEES, ATTENDANCE, LEAVE, PAYROLL & EXPENSES
+// ============================================================================
+
+model EmployeeOnboarding {
+  id                   String           @id @default(cuid())
+  tenantId             String
+  onboardingCode       String
+  fullName             String
+  email                String?
+  phone                String
+  designation          String
+  department           String
+  locationId           String?
+  employmentType       String           @default("FULL_TIME")
+  shift                String           @default("MORNING")
+  expectedJoinDate     DateTime
+  offeredMonthlySalary Decimal          @db.Decimal(14, 2)
+  stage                String           @default("OFFER_ACCEPTED")
+  assignedBuddy        String?
+  bankDetails          Json             @default("{}")
+  panNumber            String?
+  emergencyContact     String?
+  notes                String?
+  employeeId           String?          @unique
+  completedAt          DateTime?
+  createdAt            DateTime         @default(now())
+  updatedAt            DateTime         @updatedAt
+
+  tasks OnboardingTask[]
+
+  @@unique([tenantId, onboardingCode])
+  @@index([tenantId, stage])
+}
+
+model OnboardingTask {
   id           String             @id @default(cuid())
   tenantId     String
-  locationId   String?
-  employeeCode String
-  fullName     String
-  designation  String
-  department   String
-  phone        String?
-  email        String?
-  avatarUrl    String?
-  monthlySalary Decimal           @db.Decimal(14, 2)
-  joinedAt     DateTime
-  status       String             @default("ACTIVE")
+  onboardingId String
+  category     String
+  title        String
+  required     Boolean            @default(true)
+  status       String             @default("PENDING")
+  documentRef  String?
+  dueDate      DateTime?
+  verifiedBy   String?
+  verifiedAt   DateTime?
+  notes        String?
   createdAt    DateTime           @default(now())
   updatedAt    DateTime           @updatedAt
-  deletedAt    DateTime?
+
+  onboarding EmployeeOnboarding @relation(fields: [onboardingId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, onboardingId, status])
+}
+
+model Employee {
+  id                String             @id @default(cuid())
+  tenantId          String
+  locationId        String?
+  employeeCode      String
+  fullName          String
+  designation       String
+  department        String
+  employmentType    String             @default("FULL_TIME")
+  shift             String             @default("MORNING")
+  phone             String?
+  email             String?
+  avatarUrl         String?
+  monthlySalary     Decimal            @db.Decimal(14, 2)
+  basicPct          Decimal            @default(50) @db.Decimal(5, 2)
+  hraPct            Decimal            @default(20) @db.Decimal(5, 2)
+  conveyanceFixed   Decimal            @default(1600) @db.Decimal(14, 2)
+  pfApplicable      Boolean            @default(true)
+  esiApplicable     Boolean            @default(false)
+  bankName          String?
+  bankAccountNumber String?
+  bankIfsc          String?
+  panNumber         String?
+  uanNumber         String?
+  esiNumber         String?
+  emergencyContact  String?
+  onboardingId      String?
+  joinedAt          DateTime
+  relievedAt        DateTime?
+  exitReason        String?
+  status            String             @default("ACTIVE")
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  deletedAt         DateTime?
 
   location   CompanyLocation?   @relation(fields: [locationId], references: [id])
   attendance AttendanceRecord[]
+  leaves     LeaveRequest[]
+  rosters    ShiftRoster[]
+  advances   SalaryAdvance[]
   salaries   SalaryRecord[]
 
   @@unique([tenantId, employeeCode])
@@ -1140,8 +1290,12 @@ model AttendanceRecord {
   attendanceDate DateTime
   status         String
   shift          String   @default("MORNING")
+  checkInTime    String?
+  checkOutTime   String?
   overtimeHours  Decimal  @default(0) @db.Decimal(5, 2)
+  lateMinutes    Int      @default(0)
   notes          String?
+  markedBy       String?
 
   employee Employee @relation(fields: [employeeId], references: [id])
 
@@ -1149,20 +1303,146 @@ model AttendanceRecord {
   @@index([tenantId, attendanceDate])
 }
 
-model SalaryRecord {
+model LeaveRequest {
   id            String    @id @default(cuid())
   tenantId      String
+  requestNumber String
   employeeId    String
-  payrollMonth  String
-  baseSalary    Decimal   @db.Decimal(14, 2)
-  overtimePay   Decimal   @default(0) @db.Decimal(14, 2)
-  deductions    Decimal   @default(0) @db.Decimal(14, 2)
-  netPayable    Decimal   @db.Decimal(14, 2)
-  status        String    @default("DRAFT")
-  paidAt        DateTime?
+  leaveType     String
+  startDate     DateTime
+  endDate       DateTime
+  totalDays     Decimal   @db.Decimal(5, 2)
+  isPaid        Boolean   @default(true)
+  reason        String
+  status        String    @default("PENDING")
+  approvedBy    String?
+  approvedAt    DateTime?
+  rejectionNote String?
   createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
 
   employee Employee @relation(fields: [employeeId], references: [id])
+
+  @@unique([tenantId, requestNumber])
+  @@index([tenantId, employeeId, status])
+}
+
+model ShiftRoster {
+  id         String   @id @default(cuid())
+  tenantId   String
+  employeeId String
+  rosterDate DateTime
+  shift      String
+  locationId String?
+  notes      String?
+  createdAt  DateTime @default(now())
+
+  employee Employee @relation(fields: [employeeId], references: [id])
+
+  @@unique([employeeId, rosterDate])
+  @@index([tenantId, rosterDate])
+}
+
+model SalaryAdvance {
+  id                    String    @id @default(cuid())
+  tenantId              String
+  advanceNumber         String
+  employeeId            String
+  amount                Decimal   @db.Decimal(14, 2)
+  balanceAmount         Decimal   @db.Decimal(14, 2)
+  monthlyRecoveryAmount Decimal   @db.Decimal(14, 2)
+  reason                String
+  requestedDate         DateTime  @default(now())
+  status                String    @default("PENDING")
+  approvedBy            String?
+  approvedAt            DateTime?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  employee Employee @relation(fields: [employeeId], references: [id])
+
+  @@unique([tenantId, advanceNumber])
+  @@index([tenantId, employeeId, status])
+}
+
+model PayrollRun {
+  id                   String         @id @default(cuid())
+  tenantId             String
+  runNumber            String
+  payrollMonth         String
+  workingDays          Int            @default(26)
+  status               String         @default("DRAFT")
+  totalEmployees       Int            @default(0)
+  totalGrossEarnings   Decimal        @default(0) @db.Decimal(14, 2)
+  totalOvertimePay     Decimal        @default(0) @db.Decimal(14, 2)
+  totalLopDeduction    Decimal        @default(0) @db.Decimal(14, 2)
+  totalPfContribution  Decimal        @default(0) @db.Decimal(14, 2)
+  totalEsiContribution Decimal        @default(0) @db.Decimal(14, 2)
+  totalPtDeduction     Decimal        @default(0) @db.Decimal(14, 2)
+  totalTdsDeduction    Decimal        @default(0) @db.Decimal(14, 2)
+  totalAdvanceRecovery Decimal        @default(0) @db.Decimal(14, 2)
+  totalDeductions      Decimal        @default(0) @db.Decimal(14, 2)
+  totalNetPayable      Decimal        @default(0) @db.Decimal(14, 2)
+  employerPfTotal      Decimal        @default(0) @db.Decimal(14, 2)
+  employerEsiTotal     Decimal        @default(0) @db.Decimal(14, 2)
+  paymentMethod        String?
+  bankBatchRef         String?
+  expenseId            String?
+  notes                String?
+  approvedBy           String?
+  approvedAt           DateTime?
+  paidAt               DateTime?
+  createdAt            DateTime       @default(now())
+  updatedAt            DateTime       @updatedAt
+
+  items SalaryRecord[]
+
+  @@unique([tenantId, payrollMonth])
+  @@unique([tenantId, runNumber])
+  @@index([tenantId, status])
+}
+
+model SalaryRecord {
+  id                  String      @id @default(cuid())
+  tenantId            String
+  payrollRunId        String?
+  employeeId          String
+  payrollMonth        String
+  workingDays         Int         @default(26)
+  presentDays         Decimal     @default(0) @db.Decimal(5, 2)
+  halfDays            Decimal     @default(0) @db.Decimal(5, 2)
+  absentDays          Decimal     @default(0) @db.Decimal(5, 2)
+  paidLeaveDays       Decimal     @default(0) @db.Decimal(5, 2)
+  unpaidLeaveDays     Decimal     @default(0) @db.Decimal(5, 2)
+  lateCount           Int         @default(0)
+  overtimeHours       Decimal     @default(0) @db.Decimal(6, 2)
+  baseSalary          Decimal     @db.Decimal(14, 2)
+  basicPay            Decimal     @default(0) @db.Decimal(14, 2)
+  hraPay              Decimal     @default(0) @db.Decimal(14, 2)
+  specialAllowance    Decimal     @default(0) @db.Decimal(14, 2)
+  conveyanceAllowance Decimal     @default(0) @db.Decimal(14, 2)
+  overtimePay         Decimal     @default(0) @db.Decimal(14, 2)
+  bonus               Decimal     @default(0) @db.Decimal(14, 2)
+  grossEarnings       Decimal     @default(0) @db.Decimal(14, 2)
+  pfDeduction         Decimal     @default(0) @db.Decimal(14, 2)
+  esiDeduction        Decimal     @default(0) @db.Decimal(14, 2)
+  ptDeduction         Decimal     @default(0) @db.Decimal(14, 2)
+  tdsDeduction        Decimal     @default(0) @db.Decimal(14, 2)
+  lopDeduction        Decimal     @default(0) @db.Decimal(14, 2)
+  advanceRecovery     Decimal     @default(0) @db.Decimal(14, 2)
+  otherDeductions     Decimal     @default(0) @db.Decimal(14, 2)
+  deductions          Decimal     @default(0) @db.Decimal(14, 2)
+  employerPf          Decimal     @default(0) @db.Decimal(14, 2)
+  employerEsi         Decimal     @default(0) @db.Decimal(14, 2)
+  netPayable          Decimal     @db.Decimal(14, 2)
+  remarks             String?
+  paymentRef          String?
+  status              String      @default("DRAFT")
+  paidAt              DateTime?
+  createdAt           DateTime    @default(now())
+
+  employee   Employee    @relation(fields: [employeeId], references: [id])
+  payrollRun PayrollRun? @relation(fields: [payrollRunId], references: [id], onDelete: Cascade)
 
   @@unique([employeeId, payrollMonth])
   @@index([tenantId, payrollMonth])
@@ -1337,4 +1617,167 @@ model PnLSnapshot {
   generatedAt DateTime @default(now())
 
   @@index([tenantId, periodLabel])
+}
+
+// ============================================================================
+// HYBRID EVENT / WEDDING CATERING, CROCKERY GATE PASS & EXTERNAL AGENCIES
+// ============================================================================
+
+model EventBooking {
+  id              String   @id @default(cuid())
+  tenantId        String
+  bookingNumber   String
+  title           String
+  eventType       String   @default("WEDDING")
+  clientName      String
+  clientPhone     String
+  clientEmail     String?
+  venueName       String
+  city            String   @default("Chennai")
+  startDate       DateTime
+  endDate         DateTime
+  status          String   @default("ENQUIRY")
+  subtotal        Decimal  @default(0) @db.Decimal(14, 2)
+  miscCharges     Decimal  @default(0) @db.Decimal(14, 2)
+  taxPercent      Decimal  @default(5) @db.Decimal(5, 2)
+  taxAmount       Decimal  @default(0) @db.Decimal(14, 2)
+  totalAmount     Decimal  @default(0) @db.Decimal(14, 2)
+  advanceReceived Decimal  @default(0) @db.Decimal(14, 2)
+  leadId          String?
+  invoiceId       String?
+  notes           String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  subEvents   SubEvent[]
+  dispatches  EquipmentDispatch[]
+  allocations EventAgencyAllocation[]
+
+  @@unique([tenantId, bookingNumber])
+  @@index([tenantId, status, startDate])
+}
+
+model SubEvent {
+  id             String   @id @default(cuid())
+  tenantId       String
+  eventBookingId String
+  title          String
+  eventDate      DateTime
+  shift          String   @default("AFTERNOON")
+  startTime      String   @default("12:00")
+  venueHall      String   @default("Main Hall")
+  vegGuests      Int      @default(200)
+  nonVegGuests   Int      @default(0)
+  ratePerPlate   Decimal  @db.Decimal(14, 2)
+  servingStyle   String   @default("BANANA_LEAF")
+  foodItemIds    String[]
+  specialNotes   String?
+  createdAt      DateTime @default(now())
+
+  booking EventBooking @relation(fields: [eventBookingId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, eventBookingId, eventDate])
+}
+
+model EquipmentItem {
+  id                 String   @id @default(cuid())
+  tenantId           String
+  code               String
+  name               String
+  tamilName          String?
+  category           String
+  ownership          String   @default("OWN")
+  totalQuantity      Int
+  availableQuantity  Int
+  rentalRatePerEvent Decimal  @default(0) @db.Decimal(14, 2)
+  replacementCost    Decimal  @default(500) @db.Decimal(14, 2)
+  unit               String   @default("pcs")
+  storageLocation    String?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  dispatchLines EquipmentDispatchLine[]
+
+  @@unique([tenantId, code])
+  @@index([tenantId, category])
+}
+
+model EquipmentDispatch {
+  id                 String    @id @default(cuid())
+  tenantId           String
+  challanNumber      String
+  eventBookingId     String
+  vehicleNumber      String?
+  supervisorName     String
+  dispatchDate       DateTime
+  expectedReturnDate DateTime
+  returnDate         DateTime?
+  status             String    @default("DISPATCHED")
+  rentalTotal        Decimal   @default(0) @db.Decimal(14, 2)
+  breakageCharge     Decimal   @default(0) @db.Decimal(14, 2)
+  notes              String?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  booking EventBooking            @relation(fields: [eventBookingId], references: [id], onDelete: Cascade)
+  lines   EquipmentDispatchLine[]
+
+  @@unique([tenantId, challanNumber])
+  @@index([tenantId, eventBookingId, status])
+}
+
+model EquipmentDispatchLine {
+  id              String @id @default(cuid())
+  dispatchId      String
+  equipmentItemId String
+  dispatchedQty   Int
+  returnedQty     Int    @default(0)
+  damagedQty      Int    @default(0)
+  missingQty      Int    @default(0)
+  rentalCharge    Decimal @default(0) @db.Decimal(14, 2)
+  breakageCost    Decimal @default(0) @db.Decimal(14, 2)
+
+  dispatch      EquipmentDispatch @relation(fields: [dispatchId], references: [id], onDelete: Cascade)
+  equipmentItem EquipmentItem     @relation(fields: [equipmentItemId], references: [id])
+
+  @@unique([dispatchId, equipmentItemId])
+}
+
+model CateringAgency {
+  id            String   @id @default(cuid())
+  tenantId      String
+  code          String
+  name          String
+  category      String
+  contactPerson String
+  phone         String
+  billingModel  String   @default("PER_STAFF")
+  defaultRate   Decimal  @db.Decimal(14, 2)
+  rating        Decimal  @default(4.5) @db.Decimal(3, 2)
+  city          String   @default("Chennai")
+  createdAt     DateTime @default(now())
+
+  allocations EventAgencyAllocation[]
+
+  @@unique([tenantId, code])
+  @@index([tenantId, category])
+}
+
+model EventAgencyAllocation {
+  id                String   @id @default(cuid())
+  tenantId          String
+  eventBookingId    String
+  subEventId        String?
+  agencyId          String
+  headcountOrPlates Int
+  agreedRate        Decimal  @db.Decimal(14, 2)
+  totalCost         Decimal  @db.Decimal(14, 2)
+  roleDescription   String?
+  status            String   @default("ASSIGNED")
+  createdAt         DateTime @default(now())
+
+  booking EventBooking   @relation(fields: [eventBookingId], references: [id], onDelete: Cascade)
+  agency  CateringAgency @relation(fields: [agencyId], references: [id])
+
+  @@index([tenantId, eventBookingId])
 }

@@ -102,11 +102,11 @@ describe('Event Bus, End-to-End ERP Integration & Contracts', () => {
     expect(restricted.permissionChecked).toBe('profit-and-loss:read');
   });
 
-  it('generates valid OpenAPI 3.1 contract from all 29 module manifests', () => {
+  it('generates valid OpenAPI 3.1 contract from all 34 module manifests', () => {
     const c = createContainer();
     const spec = buildOpenApiSpec(c.moduleRegistry.list().map((m) => m.manifest));
     expect(spec.openapi).toBe('3.1.0');
-    expect(spec.tags).toHaveLength(29);
+    expect(spec.tags).toHaveLength(34);
     expect(Object.keys(spec.paths).length).toBeGreaterThan(25);
   });
 
@@ -142,5 +142,102 @@ describe('Event Bus, End-to-End ERP Integration & Contracts', () => {
     const deleted = c.erp.deleteRecipe(created.id);
     expect(deleted?.id).toBe(created.id);
     expect(c.erp.foodItems.find((f) => f.id === 'fd-poori')?.hasRecipe).toBe(false);
+  });
+
+  it('connects CRM, onboarding, leave->attendance, payroll, event raw materials and crockery breakage end-to-end', async () => {
+    const c = createContainer();
+
+    // CRM lead -> convert to company + contract
+    const lead = c.crmHr.addLead({
+      companyName: 'Test Corp Catering',
+      industry: 'IT',
+      contactName: 'Arun',
+      contactPhone: '+91 98400 12345',
+      city: 'Chennai',
+      source: 'WEBSITE',
+      expectedDailyMeals: 200,
+      estimatedMonthlyValue: 0,
+      assignedTo: 'Sales',
+      notes: 'Test lead',
+    });
+    const converted = c.crmHr.convertLeadToCompany(lead.id, 'tenant-acme', {
+      companyCode: 'TESTCORP',
+      paymentTermsDays: 30,
+      breakfastRate: 60,
+      lunchRate: 120,
+      dinnerRate: 100,
+      snacksRate: 35,
+    });
+    expect(converted?.company?.code).toBe('TESTCORP');
+
+    // Onboarding -> force activate -> employee appears in payroll
+    const onb = c.crmHr.createOnboarding({
+      fullName: 'Test Chef',
+      phone: '+91 98400 55555',
+      designation: 'Sous Chef',
+      department: 'KITCHEN',
+      employmentType: 'FULL_TIME',
+      shift: 'MORNING',
+      expectedJoinDate: '2026-12-01',
+      offeredMonthlySalary: 25000,
+      notes: '',
+    });
+    const activated = c.crmHr.activateOnboarding(onb.id, true);
+    expect(activated.ok).toBe(true);
+
+    // Leave approved -> event bus syncs attendance
+    const leave = c.crmHr.createLeaveRequest({
+      employeeId: 'emp-1',
+      leaveType: 'CASUAL',
+      startDate: '2026-12-29',
+      endDate: '2026-12-29',
+      reason: 'Personal',
+    });
+    leave.status = 'APPROVED';
+    await c.eventBus.publish({
+      eventType: 'LeaveApproved.v1',
+      sourceModule: 'leave-management',
+      tenantId: 'tenant-acme',
+      idempotencyKey: `test-lv-${leave.id}`,
+      payload: {
+        leaveRequestId: leave.id,
+        employeeId: leave.employeeId,
+        leaveType: leave.leaveType,
+        startDate: leave.startDate,
+        endDate: leave.endDate,
+        totalDays: leave.totalDays,
+        isPaid: leave.isPaid,
+      },
+    });
+    expect(
+      c.crmHr.attendance.some((a) => a.employeeId === 'emp-1' && a.attendanceDate === '2026-12-29' && a.status === 'ON_LEAVE'),
+    ).toBe(true);
+
+    // Payroll run calculation for Dec 2026 includes active employees and OT/LOP/PF/PT
+    const run = c.crmHr.generatePayrollRun('2026-12', 26, 1.5);
+    expect(run.totalEmployees).toBeGreaterThanOrEqual(9);
+    expect(run.totalNetPayable).toBeGreaterThan(0);
+
+    // Event booking combined raw materials & P&L
+    const raw = c.eventsCatering.calculateCombinedRawMaterials('evt-1');
+    expect(raw && raw.lines.length).toBeGreaterThan(0);
+    const pnl = c.eventsCatering.computeEventPnL('evt-1');
+    expect(pnl && pnl.revenue).toBeGreaterThan(0);
+
+    // Equipment dispatch & return with breakage charge
+    const dsp = c.eventsCatering.dispatchEquipment({
+      eventBookingId: 'evt-1',
+      supervisorName: 'Supervisor',
+      dispatchDate: '2027-01-13',
+      expectedReturnDate: '2027-01-16',
+      notes: '',
+      lines: [{ equipmentItemId: 'eq-1', dispatchedQty: 5 }],
+    });
+    const ret = c.eventsCatering.processEquipmentReturn(dsp.id, {
+      returnDate: '2027-01-16',
+      lines: [{ equipmentItemId: 'eq-1', returnedQty: 4, damagedQty: 1, missingQty: 0 }],
+    });
+    expect(ret?.status).toBe('RETURNED');
+    expect(ret?.breakageCharge).toBe(3500);
   });
 });

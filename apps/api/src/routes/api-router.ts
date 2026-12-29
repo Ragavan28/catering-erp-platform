@@ -20,6 +20,8 @@ import type { AppContainer } from '../container.js';
 import { requirePermission } from '../core/auth/auth.js';
 import { AppError } from '../core/errors/app-error.js';
 import { buildOpenApiSpec } from '../core/openapi/spec.js';
+import { createCrmHrRouter } from './crm-hr-router.js';
+import { createEventsCateringRouter } from './events-catering-router.js';
 
 function asyncHandler(fn: (req: Request, res: Response, next: NextFunction) => Promise<void> | void) {
   return (req: Request, res: Response, next: NextFunction) => {
@@ -731,6 +733,12 @@ export function createApiRouter(c: AppContainer): Router {
       deadLetters: c.eventBus.getDeadLetters(req.actor!.tenantId),
     });
   });
+
+  // ---- CRM, Onboarding, Attendance, Leave & Payroll ----
+  router.use('/', createCrmHrRouter(c));
+
+  // ---- Hybrid Event / Wedding Bookings, Crockery Gate Pass & Agencies ----
+  router.use('/', createEventsCateringRouter(c));
 
   return router;
 }
