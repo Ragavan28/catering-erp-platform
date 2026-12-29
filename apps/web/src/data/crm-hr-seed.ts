@@ -15,14 +15,14 @@ import type {
 import { buildPayrollRun } from './payroll-calc';
 
 export const SEED_RICH_EMPLOYEES: ClientEmployee[] = [
-  { id: 'emp-1', employeeCode: 'EMP-001', fullName: 'Murugan Selvam', designation: 'Executive Head Chef', department: 'KITCHEN', locationLabel: 'Chennai OMR Campus', phone: '+91 98401 11220', email: 'murugan@annapoorna-erp.com', employmentType: 'FULL_TIME', shift: 'MORNING', monthlySalary: 58000, basicPct: 50, hraPct: 20, conveyanceFixed: 1600, pfApplicable: true, esiApplicable: false, bankName: 'HDFC Bank', bankAccountNumber: '50100482910011', bankIfsc: 'HDFC0001245', panNumber: 'ABCDE1234F', uanNumber: '100912345601', emergencyContact: 'Selvi (+91 98401 11229)', joinedAt: '2024-03-10', attendanceRatePct: 98, status: 'ACTIVE' },
-  { id: 'emp-2', employeeCode: 'EMP-002', fullName: 'Anitha Krishnan', designation: 'Nutrition & Menu Lead', department: 'CULINARY', locationLabel: 'Chennai OMR Campus', phone: '+91 98401 22334', email: 'anitha@annapoorna-erp.com', employmentType: 'FULL_TIME', shift: 'GENERAL', monthlySalary: 46000, basicPct: 50, hraPct: 20, conveyanceFixed: 1600, pfApplicable: true, esiApplicable: false, bankName: 'ICICI Bank', bankAccountNumber: '000901552310', bankIfsc: 'ICIC0000009', panNumber: 'BCDEF2345G', uanNumber: '100912345602', joinedAt: '2024-06-01', attendanceRatePct: 96, status: 'ACTIVE' },
-  { id: 'emp-3', employeeCode: 'EMP-003', fullName: 'Senthil Nathan', designation: 'Site Supervisor (ABC)', department: 'OPERATIONS', locationLabel: 'Chennai OMR Campus', phone: '+91 98401 33445', email: 'senthil@annapoorna-erp.com', employmentType: 'FULL_TIME', shift: 'MORNING', monthlySalary: 34000, basicPct: 50, hraPct: 20, conveyanceFixed: 1600, pfApplicable: true, esiApplicable: false, bankName: 'State Bank of India', bankAccountNumber: '30912837465', bankIfsc: 'SBIN0004122', panNumber: 'CDEFG3456H', uanNumber: '100912345603', joinedAt: '2024-08-15', attendanceRatePct: 94, status: 'ACTIVE' },
-  { id: 'emp-4', employeeCode: 'EMP-004', fullName: 'Deepa Sundaram', designation: 'Store & Inventory Officer', department: 'SUPPLY_CHAIN', locationLabel: 'Sriperumbudur Plant Mess', phone: '+91 98401 44556', email: 'deepa@annapoorna-erp.com', employmentType: 'FULL_TIME', shift: 'GENERAL', monthlySalary: 32000, basicPct: 50, hraPct: 20, conveyanceFixed: 1600, pfApplicable: true, esiApplicable: false, bankName: 'Axis Bank', bankAccountNumber: '918010023912831', bankIfsc: 'UTIB0000421', panNumber: 'DEFGH4567J', uanNumber: '100912345604', joinedAt: '2025-01-05', attendanceRatePct: 100, status: 'ACTIVE' },
-  { id: 'emp-5', employeeCode: 'EMP-005', fullName: 'Karthik Raja', designation: 'Sous Chef (Biryani & Bulk)', department: 'KITCHEN', locationLabel: 'Sriperumbudur Plant Mess', phone: '+91 98401 55667', email: 'karthik.r@annapoorna-erp.com', employmentType: 'FULL_TIME', shift: 'MORNING', monthlySalary: 20500, basicPct: 55, hraPct: 15, conveyanceFixed: 1200, pfApplicable: true, esiApplicable: true, bankName: 'Indian Bank', bankAccountNumber: '6201928374', bankIfsc: 'IDIB000S012', uanNumber: '100912345605', esiNumber: '51001234560000501', joinedAt: '2025-02-12', attendanceRatePct: 92, status: 'ACTIVE' },
+  { id: 'emp-1', employeeCode: 'EMP-001', fullName: 'Murugan Selvam', designation: 'Executive Head Chef', department: 'KITCHEN', locationLabel: 'Chennai OMR Campus', phone: '+91 98401 11220', email: 'murugan@rekhacaters.com', employmentType: 'FULL_TIME', shift: 'MORNING', monthlySalary: 58000, basicPct: 50, hraPct: 20, conveyanceFixed: 1600, pfApplicable: true, esiApplicable: false, bankName: 'HDFC Bank', bankAccountNumber: '50100482910011', bankIfsc: 'HDFC0001245', panNumber: 'ABCDE1234F', uanNumber: '100912345601', emergencyContact: 'Selvi (+91 98401 11229)', joinedAt: '2024-03-10', attendanceRatePct: 98, status: 'ACTIVE' },
+  { id: 'emp-2', employeeCode: 'EMP-002', fullName: 'Anitha Krishnan', designation: 'Nutrition & Menu Lead', department: 'CULINARY', locationLabel: 'Chennai OMR Campus', phone: '+91 98401 22334', email: 'anitha@rekhacaters.com', employmentType: 'FULL_TIME', shift: 'GENERAL', monthlySalary: 46000, basicPct: 50, hraPct: 20, conveyanceFixed: 1600, pfApplicable: true, esiApplicable: false, bankName: 'ICICI Bank', bankAccountNumber: '000901552310', bankIfsc: 'ICIC0000009', panNumber: 'BCDEF2345G', uanNumber: '100912345602', joinedAt: '2024-06-01', attendanceRatePct: 96, status: 'ACTIVE' },
+  { id: 'emp-3', employeeCode: 'EMP-003', fullName: 'Senthil Nathan', designation: 'Site Supervisor (ABC)', department: 'OPERATIONS', locationLabel: 'Chennai OMR Campus', phone: '+91 98401 33445', email: 'senthil@rekhacaters.com', employmentType: 'FULL_TIME', shift: 'MORNING', monthlySalary: 34000, basicPct: 50, hraPct: 20, conveyanceFixed: 1600, pfApplicable: true, esiApplicable: false, bankName: 'State Bank of India', bankAccountNumber: '30912837465', bankIfsc: 'SBIN0004122', panNumber: 'CDEFG3456H', uanNumber: '100912345603', joinedAt: '2024-08-15', attendanceRatePct: 94, status: 'ACTIVE' },
+  { id: 'emp-4', employeeCode: 'EMP-004', fullName: 'Deepa Sundaram', designation: 'Store & Inventory Officer', department: 'SUPPLY_CHAIN', locationLabel: 'Sriperumbudur Plant Mess', phone: '+91 98401 44556', email: 'deepa@rekhacaters.com', employmentType: 'FULL_TIME', shift: 'GENERAL', monthlySalary: 32000, basicPct: 50, hraPct: 20, conveyanceFixed: 1600, pfApplicable: true, esiApplicable: false, bankName: 'Axis Bank', bankAccountNumber: '918010023912831', bankIfsc: 'UTIB0000421', panNumber: 'DEFGH4567J', uanNumber: '100912345604', joinedAt: '2025-01-05', attendanceRatePct: 100, status: 'ACTIVE' },
+  { id: 'emp-5', employeeCode: 'EMP-005', fullName: 'Karthik Raja', designation: 'Sous Chef (Biryani & Bulk)', department: 'KITCHEN', locationLabel: 'Sriperumbudur Plant Mess', phone: '+91 98401 55667', email: 'karthik.r@rekhacaters.com', employmentType: 'FULL_TIME', shift: 'MORNING', monthlySalary: 20500, basicPct: 55, hraPct: 15, conveyanceFixed: 1200, pfApplicable: true, esiApplicable: true, bankName: 'Indian Bank', bankAccountNumber: '6201928374', bankIfsc: 'IDIB000S012', uanNumber: '100912345605', esiNumber: '51001234560000501', joinedAt: '2025-02-12', attendanceRatePct: 92, status: 'ACTIVE' },
   { id: 'emp-6', employeeCode: 'EMP-006', fullName: 'Lakshmi Narayanan', designation: 'Catering Assistant (Shift B)', department: 'KITCHEN', locationLabel: 'Sriperumbudur Plant Mess', phone: '+91 98401 66778', employmentType: 'FULL_TIME', shift: 'AFTERNOON', monthlySalary: 16500, basicPct: 60, hraPct: 15, conveyanceFixed: 1000, pfApplicable: true, esiApplicable: true, bankName: 'Canara Bank', bankAccountNumber: '2840101005123', bankIfsc: 'CNRB0002840', uanNumber: '100912345606', esiNumber: '51001234560000601', joinedAt: '2025-04-01', attendanceRatePct: 95, status: 'ACTIVE' },
-  { id: 'emp-7', employeeCode: 'EMP-007', fullName: 'Vignesh Kumar', designation: 'Payroll & Accounts Executive', department: 'FINANCE', locationLabel: 'Chennai OMR Campus', phone: '+91 98401 77889', email: 'vignesh@annapoorna-erp.com', employmentType: 'FULL_TIME', shift: 'GENERAL', monthlySalary: 38000, basicPct: 50, hraPct: 20, conveyanceFixed: 1600, pfApplicable: true, esiApplicable: false, bankName: 'HDFC Bank', bankAccountNumber: '50100482910077', bankIfsc: 'HDFC0001245', panNumber: 'EFGHI5678K', uanNumber: '100912345607', joinedAt: '2024-11-01', attendanceRatePct: 99, status: 'ACTIVE' },
-  { id: 'emp-8', employeeCode: 'EMP-008', fullName: 'Meenakshi Devi', designation: 'Corporate Sales & CRM Lead', department: 'SALES_CRM', locationLabel: 'Chennai OMR Campus', phone: '+91 98401 88990', email: 'meenakshi@annapoorna-erp.com', employmentType: 'FULL_TIME', shift: 'GENERAL', monthlySalary: 44000, basicPct: 50, hraPct: 20, conveyanceFixed: 1600, pfApplicable: true, esiApplicable: false, bankName: 'ICICI Bank', bankAccountNumber: '000901552388', bankIfsc: 'ICIC0000009', panNumber: 'FGHIJ6789L', uanNumber: '100912345608', joinedAt: '2024-09-20', attendanceRatePct: 97, status: 'ACTIVE' },
+  { id: 'emp-7', employeeCode: 'EMP-007', fullName: 'Vignesh Kumar', designation: 'Payroll & Accounts Executive', department: 'FINANCE', locationLabel: 'Chennai OMR Campus', phone: '+91 98401 77889', email: 'vignesh@rekhacaters.com', employmentType: 'FULL_TIME', shift: 'GENERAL', monthlySalary: 38000, basicPct: 50, hraPct: 20, conveyanceFixed: 1600, pfApplicable: true, esiApplicable: false, bankName: 'HDFC Bank', bankAccountNumber: '50100482910077', bankIfsc: 'HDFC0001245', panNumber: 'EFGHI5678K', uanNumber: '100912345607', joinedAt: '2024-11-01', attendanceRatePct: 99, status: 'ACTIVE' },
+  { id: 'emp-8', employeeCode: 'EMP-008', fullName: 'Meenakshi Devi', designation: 'Corporate Sales & CRM Lead', department: 'SALES_CRM', locationLabel: 'Chennai OMR Campus', phone: '+91 98401 88990', email: 'meenakshi@rekhacaters.com', employmentType: 'FULL_TIME', shift: 'GENERAL', monthlySalary: 44000, basicPct: 50, hraPct: 20, conveyanceFixed: 1600, pfApplicable: true, esiApplicable: false, bankName: 'ICICI Bank', bankAccountNumber: '000901552388', bankIfsc: 'ICIC0000009', panNumber: 'FGHIJ6789L', uanNumber: '100912345608', joinedAt: '2024-09-20', attendanceRatePct: 97, status: 'ACTIVE' },
 ];
 
 export const SEED_CRM_LEADS: ClientCrmLead[] = [
@@ -72,7 +72,7 @@ export const SEED_ONBOARDINGS: ClientOnboarding[] = [
     id: 'onb-1',
     onboardingCode: 'ONB-2026-001',
     fullName: 'Saravanan Perumal',
-    email: 'saravanan.p@annapoorna-erp.com',
+    email: 'saravanan.p@rekhacaters.com',
     phone: '+91 98412 55001',
     designation: 'Tiffin Master Chef',
     department: 'KITCHEN',
@@ -103,7 +103,7 @@ export const SEED_ONBOARDINGS: ClientOnboarding[] = [
     id: 'onb-2',
     onboardingCode: 'ONB-2026-002',
     fullName: 'Revathi Shanmugam',
-    email: 'revathi.s@annapoorna-erp.com',
+    email: 'revathi.s@rekhacaters.com',
     phone: '+91 98412 66012',
     designation: 'Quality & Hygiene Auditor',
     department: 'OPERATIONS',
@@ -173,7 +173,7 @@ export const SEED_ATTENDANCE_RECORDS: ClientAttendanceEntry[] = buildSeedAttenda
 
 export const SEED_LEAVE_REQUESTS: ClientLeaveRequest[] = [
   { id: 'lv-1', requestNumber: 'LV-2026-0041', employeeId: 'emp-3', leaveType: 'CASUAL', startDate: '2026-12-30', endDate: '2026-12-31', totalDays: 2, isPaid: true, reason: 'Family function in Madurai', status: 'PENDING', createdAt: '2026-12-27' },
-  { id: 'lv-2', requestNumber: 'LV-2026-0042', employeeId: 'emp-5', leaveType: 'UNPAID', startDate: '2026-12-11', endDate: '2026-12-12', totalDays: 2, isPaid: false, reason: 'Personal emergency travel', status: 'APPROVED', approvedBy: 'owner@annapoorna-erp.com', approvedAt: '2026-12-10', createdAt: '2026-12-10' },
+  { id: 'lv-2', requestNumber: 'LV-2026-0042', employeeId: 'emp-5', leaveType: 'UNPAID', startDate: '2026-12-11', endDate: '2026-12-12', totalDays: 2, isPaid: false, reason: 'Personal emergency travel', status: 'APPROVED', approvedBy: 'owner@rekhacaters.com', approvedAt: '2026-12-10', createdAt: '2026-12-10' },
 ];
 
 export const SEED_SHIFT_ROSTERS: ClientShiftRoster[] = [
@@ -184,7 +184,7 @@ export const SEED_SHIFT_ROSTERS: ClientShiftRoster[] = [
 ];
 
 export const SEED_SALARY_ADVANCES: ClientSalaryAdvance[] = [
-  { id: 'adv-1', advanceNumber: 'ADV-2026-0011', employeeId: 'emp-5', amount: 10000, balanceAmount: 6000, monthlyRecoveryAmount: 2000, reason: 'Medical expense advance', requestedDate: '2026-10-15', status: 'RECOVERING', approvedBy: 'owner@annapoorna-erp.com', approvedAt: '2026-10-16' },
+  { id: 'adv-1', advanceNumber: 'ADV-2026-0011', employeeId: 'emp-5', amount: 10000, balanceAmount: 6000, monthlyRecoveryAmount: 2000, reason: 'Medical expense advance', requestedDate: '2026-10-15', status: 'RECOVERING', approvedBy: 'owner@rekhacaters.com', approvedAt: '2026-10-16' },
   { id: 'adv-2', advanceNumber: 'ADV-2026-0012', employeeId: 'emp-6', amount: 6000, balanceAmount: 6000, monthlyRecoveryAmount: 1500, reason: 'House shifting deposit', requestedDate: '2026-12-22', status: 'PENDING' },
 ];
 
@@ -200,11 +200,11 @@ export function buildSeedPayrollRuns(): ClientPayrollRun[] {
     notes: 'Completed November 2026 monthly payroll cycle',
   });
   nov.status = 'PAID';
-  nov.approvedBy = 'owner@annapoorna-erp.com';
+  nov.approvedBy = 'owner@rekhacaters.com';
   nov.approvedAt = '2026-12-01';
   nov.paidAt = '2026-12-02';
   nov.paymentMethod = 'NEFT_RTGS';
-  nov.bankBatchRef = 'NEFT-202611-ANNAP001';
+  nov.bankBatchRef = 'NEFT-202611-REKHA001';
   nov.items = nov.items.map((item) => ({
     ...item,
     presentDays: 26,

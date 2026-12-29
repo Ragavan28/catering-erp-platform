@@ -2,7 +2,7 @@
 name: verify-and-deploy
 description: >-
   Runs end-to-end verification, builds, tests, Prisma client/schema sync, Docker
-  Compose rebuilds, and health smoke checks for the Annapoorna Catering ERP
+  Compose rebuilds, and health smoke checks for the Rekha Caters ERP
   monorepo. Use this skill after code changes, before finalizing features, or
   when the user asks to verify, test, build, or deploy via Docker.
 ---

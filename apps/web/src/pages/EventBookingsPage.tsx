@@ -660,7 +660,7 @@ export function EventBookingsPage() {
                       <div className="rounded-xl border-2 border-slate-200 bg-white p-6 text-slate-900">
                         <div className="flex items-start justify-between border-b-2 border-navy pb-4">
                           <div>
-                            <h2 className="text-xl font-bold text-navy">Annapoorna Enterprise Catering</h2>
+                            <h2 className="text-xl font-bold text-navy">Rekha Caters</h2>
                             <p className="text-xs text-slate-500">{BILINGUAL_LABELS.quotationTitle[lang]}</p>
                           </div>
                           <div className="text-right text-xs">

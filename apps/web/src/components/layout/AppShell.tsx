@@ -113,11 +113,11 @@ export function AppShell() {
     <div className="flex h-full flex-col bg-navy text-slate-200 dark:bg-navy-950">
       <div className="flex items-center gap-3 border-b border-white/10 px-5 py-4">
         <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-green font-bold text-white shadow-sm">
-          A
+          R
         </div>
         <div className="min-w-0">
-          <p className="truncate text-sm font-bold tracking-tight text-white">Annapoorna ERP</p>
-          <p className="truncate text-[11px] text-sky-200/75">AI Modular Catering</p>
+          <p className="truncate text-sm font-bold tracking-tight text-white">Rekha Caters</p>
+          <p className="truncate text-[11px] text-sky-200/75">AI Modular Catering ERP</p>
         </div>
       </div>
 

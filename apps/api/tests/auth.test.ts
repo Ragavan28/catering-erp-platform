@@ -8,7 +8,7 @@ describe('JWT Auth & RBAC', () => {
     const token = issueAccessToken({
       userId: 'usr-1',
       tenantId: 'tenant-1',
-      email: 'owner@annapoorna-erp.com',
+      email: 'owner@rekhacaters.com',
       name: 'Rajesh Kumar',
       roles: ['OWNER'],
       permissions: ['*'],
@@ -23,7 +23,7 @@ describe('JWT Auth & RBAC', () => {
 
     expect(decoded.userId).toBe('usr-1');
     expect(decoded.tenantId).toBe('tenant-1');
-    expect(decoded.email).toBe('owner@annapoorna-erp.com');
+    expect(decoded.email).toBe('owner@rekhacaters.com');
     expect(decoded.roles).toEqual(['OWNER']);
   });
 
@@ -31,7 +31,7 @@ describe('JWT Auth & RBAC', () => {
     const actor = {
       userId: 'usr-2',
       tenantId: 'tenant-1',
-      email: 'ops@annapoorna-erp.com',
+      email: 'ops@rekhacaters.com',
       name: 'Operations Lead',
       roles: ['OPERATIONS_MANAGER' as const],
       permissions: ['recipe-management:*', 'inventory-management:read'],

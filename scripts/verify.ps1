@@ -37,7 +37,7 @@ function Invoke-Step {
     }
 }
 
-Write-Host "Running Annapoorna Catering ERP verification in $RepoRoot" -ForegroundColor White
+Write-Host "Running Rekha Caters ERP verification in $RepoRoot" -ForegroundColor White
 
 Invoke-Step 'Build Contracts' { npm run build:contracts }
 

@@ -90,8 +90,8 @@ export function buildQuotationWhatsAppUrl(booking: ClientEventBooking, lang: She
   const totalGuests = booking.subEvents.reduce((s, se) => s + se.vegGuests + se.nonVegGuests, 0);
   const header =
     lang === 'TA'
-      ? `*அன்னபூர்ணா கேட்டரிங் — நிகழ்ச்சி விலைப்பட்டியல்*\nநிகழ்ச்சி: ${booking.title}\nவாடிக்கையாளர்: ${booking.clientName}\nமண்டபம்: ${booking.venueName}, ${booking.city}\nதேதி: ${booking.startDate} → ${booking.endDate}\nமொத்த விருந்தினர்கள்: ${totalGuests}\n`
-      : `*Annapoorna Catering — Quotation Summary*\nEvent: ${booking.title} (${booking.bookingNumber})\nClient: ${booking.clientName}\nVenue: ${booking.venueName}, ${booking.city}\nDates: ${booking.startDate} to ${booking.endDate}\nTotal Guests: ${totalGuests}\n`;
+      ? `*ரேகா கேட்டர்ஸ் — நிகழ்ச்சி விலைப்பட்டியல்*\nநிகழ்ச்சி: ${booking.title}\nவாடிக்கையாளர்: ${booking.clientName}\nமண்டபம்: ${booking.venueName}, ${booking.city}\nதேதி: ${booking.startDate} → ${booking.endDate}\nமொத்த விருந்தினர்கள்: ${totalGuests}\n`
+      : `*Rekha Caters — Quotation Summary*\nEvent: ${booking.title} (${booking.bookingNumber})\nClient: ${booking.clientName}\nVenue: ${booking.venueName}, ${booking.city}\nDates: ${booking.startDate} to ${booking.endDate}\nTotal Guests: ${totalGuests}\n`;
 
   const lines = booking.subEvents.map(
     (se, idx) => `${idx + 1}. ${se.title} (${se.eventDate}, ${se.vegGuests}V/${se.nonVegGuests}NV × ₹${se.ratePerPlate})`,

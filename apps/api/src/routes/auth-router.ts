@@ -249,7 +249,7 @@ export function createAuthRouter(container: AppContainer): Router {
       const actor = req.actor!;
       const prisma = getPrisma();
 
-      let tenantInfo = { code: 'ACME-CATERING', name: 'Annapoorna Enterprise Catering Pvt Ltd' };
+      let tenantInfo = { code: 'ACME-CATERING', name: 'Rekha Caters' };
       try {
         const tenant = await prisma.tenant.findUnique({ where: { id: actor.tenantId } });
         if (tenant) tenantInfo = { code: tenant.code, name: tenant.name };

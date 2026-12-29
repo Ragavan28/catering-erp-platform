@@ -1,4 +1,4 @@
-# Annapoorna Catering ERP — Agent Rules
+# Rekha Caters ERP — Agent Rules
 
 ## Architecture Essentials
 - **Modular Monolith**: `packages/contracts` (shared Zod schemas & events), `apps/api` (Express + Prisma + PostgreSQL + Redis + MinIO/S3), `apps/web` (React + Vite + Tailwind + React Flow + Recharts).

@@ -8,10 +8,10 @@ async function main() {
 
   const tenant = await prisma.tenant.upsert({
     where: { code: 'ACME-CATERING' },
-    update: {},
+    update: { name: 'Rekha Caters' },
     create: {
       code: 'ACME-CATERING',
-      name: 'Annapoorna Enterprise Catering Pvt Ltd',
+      name: 'Rekha Caters',
       currency: 'INR',
       timezone: 'Asia/Kolkata',
       settings: {
@@ -37,11 +37,11 @@ async function main() {
 
   const adminPassword = await bcrypt.hash('Admin@123', 10);
   const owner = await prisma.user.upsert({
-    where: { tenantId_email: { tenantId: tenant.id, email: 'owner@annapoorna-erp.com' } },
+    where: { tenantId_email: { tenantId: tenant.id, email: 'owner@rekhacaters.com' } },
     update: {},
     create: {
       tenantId: tenant.id,
-      email: 'owner@annapoorna-erp.com',
+      email: 'owner@rekhacaters.com',
       name: 'Rajesh Kumar',
       passwordHash: adminPassword,
       isActive: true,

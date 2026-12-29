@@ -209,7 +209,7 @@ export function SettingsPage() {
               size="sm"
               variant="outline"
               onClick={() => {
-                if (confirm('Reset all local edits back to default Annapoorna Catering seed data?')) {
+                if (confirm('Reset all local edits back to default Rekha Caters seed data?')) {
                   resetDemoData();
                 }
               }}

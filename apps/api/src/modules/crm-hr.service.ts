@@ -486,7 +486,7 @@ export class CrmHrService {
       id: 'onb-1',
       onboardingCode: 'ONB-2026-001',
       fullName: 'Saravanan Perumal',
-      email: 'saravanan.p@annapoorna-erp.com',
+      email: 'saravanan.p@rekhacaters.com',
       phone: '+91 98412 55001',
       designation: 'Tiffin Master Chef',
       department: 'KITCHEN',
@@ -517,7 +517,7 @@ export class CrmHrService {
       id: 'onb-2',
       onboardingCode: 'ONB-2026-002',
       fullName: 'Revathi Shanmugam',
-      email: 'revathi.s@annapoorna-erp.com',
+      email: 'revathi.s@rekhacaters.com',
       phone: '+91 98412 66012',
       designation: 'Quality & Hygiene Auditor',
       department: 'OPERATIONS',
@@ -560,7 +560,7 @@ export class CrmHrService {
       isPaid: false,
       reason: 'Personal emergency travel',
       status: 'APPROVED',
-      approvedBy: 'owner@annapoorna-erp.com',
+      approvedBy: 'owner@rekhacaters.com',
       approvedAt: '2026-12-10T18:00:00.000Z',
       createdAt: '2026-12-10T12:00:00.000Z',
     },
@@ -578,7 +578,7 @@ export class CrmHrService {
       reason: 'Medical expense advance',
       requestedDate: '2026-10-15',
       status: 'RECOVERING',
-      approvedBy: 'owner@annapoorna-erp.com',
+      approvedBy: 'owner@rekhacaters.com',
       approvedAt: '2026-10-16T10:00:00.000Z',
     },
     {
@@ -601,11 +601,11 @@ export class CrmHrService {
     // Pre-generate Nov 2026 as a PAID historical run for immediate payslips & analytics
     const novRun = this.generatePayrollRun('2026-11', 26, 1.5, 'Completed November 2026 salary cycle');
     novRun.status = 'PAID';
-    novRun.approvedBy = 'owner@annapoorna-erp.com';
+    novRun.approvedBy = 'owner@rekhacaters.com';
     novRun.approvedAt = '2026-12-01T10:00:00.000Z';
     novRun.paidAt = '2026-12-02T14:30:00.000Z';
     novRun.paymentMethod = 'NEFT_RTGS';
-    novRun.bankBatchRef = 'NEFT-202611-ANNAP001';
+    novRun.bankBatchRef = 'NEFT-202611-REKHA001';
     for (const item of novRun.items) {
       item.status = 'PAID';
       item.paidAt = novRun.paidAt;

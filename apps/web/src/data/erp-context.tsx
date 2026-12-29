@@ -69,7 +69,7 @@ import {
 } from './events-catering-seed';
 import { computeEventRawMaterials, recalcEventTotals } from './events-catering-calc';
 
-const STORAGE_KEY = 'annapoorna_erp_state_v2';
+const STORAGE_KEY = 'rekha_caters_erp_state_v1';
 
 export interface ClientCompany {
   id: string;
@@ -712,9 +712,9 @@ const SEED_CONFIG_VERSIONS: ClientConfigVersion[] = [
 ];
 
 const SEED_AUDIT: ClientAuditEntry[] = [
-  { id: 'aud-1', timestamp: '2026-12-28 09:15', actor: 'owner@annapoorna-erp.com', moduleId: 'workflow-management', action: 'PUBLISH', summary: 'Published MEAL_TO_PRODUCTION v1 (immutable snapshot)' },
+  { id: 'aud-1', timestamp: '2026-12-28 09:15', actor: 'owner@rekhacaters.com', moduleId: 'workflow-management', action: 'PUBLISH', summary: 'Published MEAL_TO_PRODUCTION v1 (immutable snapshot)' },
   { id: 'aud-2', timestamp: '2026-12-28 08:40', actor: 'system-event-bus', moduleId: 'purchase-management', action: 'CREATE', summary: 'Auto-created shortage draft PR-2026-1001 from MealCountApproved.v1' },
-  { id: 'aud-3', timestamp: '2026-12-28 08:05', actor: 'owner@annapoorna-erp.com', moduleId: 'system-configuration', action: 'PUBLISH', summary: 'Published pricing.default_markup v2 (overage multiplier 1.12x)' },
+  { id: 'aud-3', timestamp: '2026-12-28 08:05', actor: 'owner@rekhacaters.com', moduleId: 'system-configuration', action: 'PUBLISH', summary: 'Published pricing.default_markup v2 (overage multiplier 1.12x)' },
 ];
 
 const DEFAULT_UI_LAYOUT: UILayoutConfigDTO = {
@@ -991,7 +991,7 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
 
   const addAudit = (moduleId: string, action: string, summary: string) => {
     setAuditLogs((prev) => [
-      { id: `aud-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, timestamp: new Date().toISOString().slice(0, 16).replace('T', ' '), actor: 'owner@annapoorna-erp.com', moduleId, action, summary },
+      { id: `aud-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, timestamp: new Date().toISOString().slice(0, 16).replace('T', ' '), actor: 'owner@rekhacaters.com', moduleId, action, summary },
       ...prev,
     ]);
   };
@@ -1488,7 +1488,7 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
       const nextEntry: ClientAttendanceEntry = {
         id: idx >= 0 ? prev[idx].id : `att-${entry.employeeId}-${entry.attendanceDate}`,
         ...entry,
-        markedBy: 'owner@annapoorna-erp.com',
+        markedBy: 'owner@rekhacaters.com',
       };
       const updated = idx >= 0 ? prev.map((x, i) => (i === idx ? nextEntry : x)) : [nextEntry, ...prev];
       refreshAttendanceRate(updated, entry.employeeId, entry.attendanceDate.slice(0, 7));
@@ -1550,7 +1550,7 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
     setLeaveRequests((prev) =>
       prev.map((l) =>
         l.id === id
-          ? { ...l, status: decision, approvedBy: 'owner@annapoorna-erp.com', approvedAt: new Date().toISOString().slice(0, 10), rejectionNote: note }
+          ? { ...l, status: decision, approvedBy: 'owner@rekhacaters.com', approvedAt: new Date().toISOString().slice(0, 10), rejectionNote: note }
           : l,
       ),
     );
@@ -1588,7 +1588,7 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
 
   const decideSalaryAdvance = (id: string, decision: 'APPROVED' | 'REJECTED') => {
     setSalaryAdvances((prev) =>
-      prev.map((a) => (a.id === id ? { ...a, status: decision, approvedBy: 'owner@annapoorna-erp.com', approvedAt: new Date().toISOString().slice(0, 10) } : a)),
+      prev.map((a) => (a.id === id ? { ...a, status: decision, approvedBy: 'owner@rekhacaters.com', approvedAt: new Date().toISOString().slice(0, 10) } : a)),
     );
     addAudit('salary-management', decision === 'APPROVED' ? 'APPROVE' : 'REJECT', `${decision} salary advance ${id}`);
   };
@@ -1647,7 +1647,7 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
     setPayrollRuns((prev) =>
       prev.map((r) =>
         r.id === runId
-          ? { ...r, status: 'APPROVED', approvedBy: 'owner@annapoorna-erp.com', approvedAt: new Date().toISOString().slice(0, 10), items: r.items.map((i) => ({ ...i, status: 'APPROVED' })) }
+          ? { ...r, status: 'APPROVED', approvedBy: 'owner@rekhacaters.com', approvedAt: new Date().toISOString().slice(0, 10), items: r.items.map((i) => ({ ...i, status: 'APPROVED' })) }
           : r,
       ),
     );
