@@ -10,6 +10,7 @@ import {
   AlertTriangle,
   CheckCircle2,
   Utensils,
+  Trash2,
 } from 'lucide-react';
 import { useErp } from '@/data/erp-context';
 import { BILINGUAL_LABELS, type SheetLang } from '@/data/bilingual';
@@ -32,7 +33,9 @@ export function EquipmentPage() {
     equipmentItems,
     equipmentDispatches,
     eventBookings,
+    businessProfile,
     addEquipmentItem,
+    deleteEquipmentItem,
     dispatchEquipment,
     returnEquipmentDispatch,
   } = useErp();
@@ -61,8 +64,9 @@ export function EquipmentPage() {
   const [dVeh, setDVeh] = useState('TN-07-CQ-4821');
   const [dDate, setDDate] = useState('2027-01-13');
   const [dRetDate, setDRetDate] = useState('2027-01-16');
-  const [dItemId, setDItemId] = useState(equipmentItems[0]?.id ?? '');
-  const [dQty, setDQty] = useState('10');
+  const [dLines, setDLines] = useState<Array<{ equipmentItemId: string; qty: string }>>([
+    { equipmentItemId: equipmentItems[0]?.id ?? '', qty: '10' },
+  ]);
 
   const kpis = useMemo(() => {
     const ownCount = equipmentItems.filter((e) => e.ownership === 'OWN').length;
@@ -96,7 +100,10 @@ export function EquipmentPage() {
 
   const handleDispatch = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!dEventId || !dItemId) return;
+    const validLines = dLines
+      .filter((l) => l.equipmentItemId && Number(l.qty) > 0)
+      .map((l) => ({ equipmentItemId: l.equipmentItemId, dispatchedQty: Number(l.qty) || 1 }));
+    if (!dEventId || validLines.length === 0) return;
     const dsp = dispatchEquipment({
       eventBookingId: dEventId,
       vehicleNumber: dVeh,
@@ -104,11 +111,11 @@ export function EquipmentPage() {
       dispatchDate: dDate,
       expectedReturnDate: dRetDate,
       notes: 'Issued for event setup',
-      lines: [{ equipmentItemId: dItemId, dispatchedQty: Number(dQty) || 1 }],
+      lines: validLines,
     });
     setShowDispatch(false);
     setTab('CHALLANS');
-    setFeedback(`Issued Gate Pass Challan ${dsp.challanNumber}. Available stock updated.`);
+    setFeedback(`Issued Gate Pass Challan ${dsp.challanNumber} with ${validLines.length} item(s). Available stock updated.`);
   };
 
   const openReturn = (dispatchId: string) => {
@@ -203,21 +210,58 @@ export function EquipmentPage() {
 
       {showDispatch && (
         <Card className="mb-5 print:hidden">
-          <CardHeader><CardTitle className="text-sm">Issue Event Equipment Gate Pass Challan</CardTitle></CardHeader>
+          <CardHeader><CardTitle className="text-sm">Issue Event Equipment Gate Pass Challan (Multi-Item)</CardTitle></CardHeader>
           <CardContent>
-            <form onSubmit={handleDispatch} className="grid grid-cols-1 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-              <Select value={dEventId} onChange={(e) => setDEventId(e.target.value)} className="lg:col-span-2">
-                {eventBookings.map((b) => <option key={b.id} value={b.id}>{b.bookingNumber} — {b.title}</option>)}
-              </Select>
-              <Select value={dItemId} onChange={(e) => setDItemId(e.target.value)} className="lg:col-span-2">
-                {equipmentItems.map((eq) => <option key={eq.id} value={eq.id}>{eq.name} (Avail: {eq.availableQuantity})</option>)}
-              </Select>
-              <Input type="number" value={dQty} onChange={(e) => setDQty(e.target.value)} placeholder="Qty" />
-              <Input value={dVeh} onChange={(e) => setDVeh(e.target.value)} placeholder="Vehicle #" />
-              <Input value={dSup} onChange={(e) => setDSup(e.target.value)} placeholder="Supervisor" />
-              <Input type="date" value={dDate} onChange={(e) => setDDate(e.target.value)} />
-              <Input type="date" value={dRetDate} onChange={(e) => setDRetDate(e.target.value)} />
-              <div className="flex gap-2 lg:col-span-3">
+            <form onSubmit={handleDispatch} className="space-y-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+                <Select value={dEventId} onChange={(e) => setDEventId(e.target.value)} className="lg:col-span-2">
+                  {eventBookings.map((b) => <option key={b.id} value={b.id}>{b.bookingNumber} — {b.title}</option>)}
+                </Select>
+                <Input value={dVeh} onChange={(e) => setDVeh(e.target.value)} placeholder="Vehicle #" />
+                <Input value={dSup} onChange={(e) => setDSup(e.target.value)} placeholder="Supervisor" />
+                <div className="flex gap-2">
+                  <Input type="date" value={dDate} onChange={(e) => setDDate(e.target.value)} title="Dispatch Date" />
+                  <Input type="date" value={dRetDate} onChange={(e) => setDRetDate(e.target.value)} title="Expected Return" />
+                </div>
+              </div>
+              <div className="space-y-2 rounded-xl bg-slate-50 p-3 dark:bg-slate-800/50">
+                <p className="text-[11px] font-semibold uppercase text-slate-500">Vessels / Crockery Lines</p>
+                {dLines.map((row, idx) => (
+                  <div key={idx} className="flex flex-wrap items-center gap-2">
+                    <Select
+                      value={row.equipmentItemId}
+                      onChange={(e) => setDLines((prev) => prev.map((r, i) => (i === idx ? { ...r, equipmentItemId: e.target.value } : r)))}
+                      className="flex-1"
+                    >
+                      {equipmentItems.map((eq) => (
+                        <option key={eq.id} value={eq.id}>{eq.name} (Avail: {eq.availableQuantity})</option>
+                      ))}
+                    </Select>
+                    <Input
+                      type="number"
+                      min="1"
+                      value={row.qty}
+                      onChange={(e) => setDLines((prev) => prev.map((r, i) => (i === idx ? { ...r, qty: e.target.value } : r)))}
+                      className="w-24"
+                      placeholder="Qty"
+                    />
+                    {dLines.length > 1 && (
+                      <Button type="button" size="sm" variant="outline" onClick={() => setDLines((prev) => prev.filter((_, i) => i !== idx))}>
+                        <Trash2 className="h-3.5 w-3.5 text-red-600" />
+                      </Button>
+                    )}
+                  </div>
+                ))}
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setDLines((prev) => [...prev, { equipmentItemId: equipmentItems[0]?.id ?? '', qty: '5' }])}
+                >
+                  <Plus className="h-3.5 w-3.5" /> Add Another Item
+                </Button>
+              </div>
+              <div className="flex gap-2">
                 <Button type="submit" size="sm" variant="success"><Truck className="h-3.5 w-3.5" /> Issue Gate Pass</Button>
                 <Button type="button" size="sm" variant="outline" onClick={() => setShowDispatch(false)}>Cancel</Button>
               </div>
@@ -247,6 +291,15 @@ export function EquipmentPage() {
                   <div><p className="text-slate-500">Rent/Event</p><p className="font-bold">₹{eq.rentalRatePerEvent}</p></div>
                   <div><p className="text-slate-500">Breakage Cost</p><p className="font-bold text-red-600">₹{eq.replacementCost}</p></div>
                 </div>
+                <div className="mt-2 flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => { if (confirm(`Delete equipment "${eq.name}"?`)) deleteEquipmentItem(eq.id); }}
+                    className="inline-flex items-center gap-1 text-[11px] text-slate-400 hover:text-red-600"
+                  >
+                    <Trash2 className="h-3 w-3" /> Delete
+                  </button>
+                </div>
               </CardContent>
             </Card>
           ))}
@@ -260,6 +313,7 @@ export function EquipmentPage() {
                 <CardHeader className="border-b border-slate-100 pb-3 dark:border-slate-800">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
+                      <p className="text-[10px] font-semibold uppercase text-slate-500">{businessProfile.businessName} · {businessProfile.phone} · GSTIN: {businessProfile.gstin}</p>
                       <CardTitle className="text-base">
                         {BILINGUAL_LABELS.gatePassTitle[lang]} — <span className="font-mono">{dsp.challanNumber}</span>
                       </CardTitle>

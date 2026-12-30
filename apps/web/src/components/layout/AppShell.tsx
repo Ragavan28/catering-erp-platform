@@ -3,6 +3,7 @@ import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard,
   Building2,
+  ClipboardList,
   UtensilsCrossed,
   CalendarDays,
   BookOpen,
@@ -47,6 +48,7 @@ const NAV_GROUPS = [
       { label: 'CRM & Leads', to: '/crm', icon: Handshake },
       { label: 'Event Bookings', to: '/event-bookings', icon: PartyPopper },
       { label: 'Companies', to: '/companies', icon: Building2 },
+      { label: 'Mess & Contracts', to: '/messes', icon: ClipboardList },
       { label: 'Menus', to: '/menus', icon: UtensilsCrossed },
       { label: 'Meal Planning', to: '/meal-planning', icon: CalendarDays },
       { label: 'Recipes', to: '/recipes', icon: BookOpen },

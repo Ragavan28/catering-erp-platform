@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ResponsiveContainer,
@@ -19,28 +20,23 @@ import {
   GitBranch,
   ArrowRight,
   Sliders,
+  ClipboardList,
 } from 'lucide-react';
 import { useErp } from '@/data/erp-context';
 import { Badge, Button, Card, CardContent, CardHeader, CardTitle, PageHeader } from '@/components/ui/primitives';
 import { SmartMediaImage } from '@/components/media/SmartMediaImage';
 import { formatINR, formatNumber } from '@/lib/utils';
 
-const MEAL_TREND_DATA = [
-  { day: 'Mon', ABC: 520, XYZ: 960, Nova: 320 },
-  { day: 'Tue', ABC: 540, XYZ: 980, Nova: 335 },
-  { day: 'Wed', ABC: 555, XYZ: 1020, Nova: 340 },
-  { day: 'Thu', ABC: 545, XYZ: 990, Nova: 330 },
-  { day: 'Fri', ABC: 575, XYZ: 1185, Nova: 345 },
-  { day: 'Sat', ABC: 410, XYZ: 840, Nova: 325 },
-  { day: 'Sun', ABC: 290, XYZ: 720, Nova: 310 },
-];
-
 export function DashboardPage() {
   const {
     companies,
+    messes,
     foodItems,
     inventory,
     invoices,
+    payments,
+    expenses,
+    wastageLogs,
     mealCounts,
     workflows,
     uiLayout,
@@ -52,20 +48,51 @@ export function DashboardPage() {
     equipmentDispatches,
   } = useErp();
 
+  const todayStr = new Date().toISOString().slice(0, 10);
   const crmPipelineValue = crmLeads.filter((l) => l.stage !== 'LOST').reduce((s, l) => s + l.estimatedMonthlyValue, 0);
   const pendingOnboardings = onboardings.filter((o) => o.stage !== 'COMPLETED' && o.stage !== 'WITHDRAWN').length;
   const pendingLeaves = leaveRequests.filter((l) => l.status === 'PENDING').length;
   const latestRun = payrollRuns[0];
   const eventRevenueBooked = eventBookings.filter((e) => e.status !== 'CANCELLED').reduce((s, e) => s + e.totalAmount, 0);
   const openChallans = equipmentDispatches.filter((d) => d.status !== 'RETURNED').length;
+  const expiringMesses = messes.filter((m) => m.status === 'EXPIRING_SOON' || m.status === 'EXPIRED').length;
+  const activeMesses = messes.filter((m) => m.status === 'ACTIVE' || m.status === 'EXPIRING_SOON').length;
+  const pendingCheques = payments.filter((p) => p.status === 'PENDING_CLEARANCE').length;
 
-  const totalRevenue = invoices.reduce((s, i) => s + i.totalAmount, 0);
+  const validInvoices = invoices.filter((i) => i.status !== 'VOID');
+  const totalRevenue = validInvoices.reduce((s, i) => s + i.totalAmount, 0);
   const totalFoodCost = companies.reduce((s, c) => s + c.monthlyFoodCost, 0);
-  const estNetProfit = totalRevenue - totalFoodCost - 685000 - 245000;
-  const marginPct = Math.round((estNetProfit / Math.max(1, totalRevenue)) * 1000) / 10;
-  const pendingReceivables = invoices.reduce((s, i) => s + Math.max(0, i.totalAmount - i.paidAmount), 0);
+  const payrollCost = latestRun?.totalNetPayable ?? 0;
+  const approvedExpenses = expenses.filter((e) => e.status === 'APPROVED').reduce((s, e) => s + e.amount, 0);
+  const wastageCost = wastageLogs.reduce((s, w) => s + w.estimatedCost, 0);
+  const estNetProfit = totalRevenue - totalFoodCost - payrollCost - approvedExpenses - wastageCost;
+  const marginPct = totalRevenue > 0 ? Math.round((estNetProfit / totalRevenue) * 1000) / 10 : 0;
+  const pendingReceivables = validInvoices.reduce((s, i) => s + Math.max(0, i.totalAmount - i.paidAmount), 0);
+  const overdueInvoices = validInvoices.filter((i) => i.status !== 'PAID' && i.dueDate < todayStr).length;
   const todayMeals = mealCounts.reduce((s, m) => s + m.actualCount, 0);
+  const pendingOverage = mealCounts.find((m) => m.status === 'PENDING_APPROVAL' && m.actualCount > m.contractCount);
+  const overageCompany = pendingOverage ? companies.find((c) => c.id === pendingOverage.companyId) : undefined;
+  const overagePct =
+    pendingOverage && pendingOverage.contractCount > 0
+      ? Math.round(((pendingOverage.actualCount - pendingOverage.contractCount) / pendingOverage.contractCount) * 1000) / 10
+      : 0;
+
   const lowStock = inventory.filter((i) => i.currentQuantity < i.minimumQuantity);
+
+  const mealTrendData = useMemo(() => {
+    const byDate = new Map<string, { date: string; Contract: number; Planned: number; Actual: number }>();
+    for (const mc of mealCounts) {
+      const prev = byDate.get(mc.serviceDate) ?? { date: mc.serviceDate.slice(5), Contract: 0, Planned: 0, Actual: 0 };
+      prev.Contract += mc.contractCount;
+      prev.Planned += mc.plannedCount;
+      prev.Actual += mc.actualCount;
+      byDate.set(mc.serviceDate, prev);
+    }
+    return Array.from(byDate.entries())
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([, v]) => v);
+  }, [mealCounts]);
+
   const companyProfitChart = companies.map((c) => ({
     name: c.code,
     Revenue: Math.round(c.monthlyRevenue / 1000),
@@ -84,14 +111,16 @@ export function DashboardPage() {
             <CardContent className="p-5">
               <div className="flex items-start justify-between">
                 <div>
-                  <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Monthly Revenue</p>
+                  <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Billed Revenue</p>
                   <p className="mt-1.5 text-2xl font-bold text-slate-900 dark:text-white">{formatINR(totalRevenue)}</p>
                 </div>
                 <div className="rounded-xl bg-navy-50 p-2.5 text-navy dark:bg-navy-800 dark:text-sky-200">
                   <TrendingUp className="h-5 w-5" />
                 </div>
               </div>
-              <p className="mt-3 text-xs text-emerald-600 font-medium">+11.4% vs last month · 3 active clients</p>
+              <p className="mt-3 text-xs font-medium text-emerald-600">
+                {validInvoices.length} active invoices · {companies.length} companies · {activeMesses} messes
+              </p>
             </CardContent>
           </Card>
         );
@@ -108,7 +137,9 @@ export function DashboardPage() {
                   <TrendingUp className="h-5 w-5" />
                 </div>
               </div>
-              <p className="mt-3 text-xs font-medium text-emerald-600">{marginPct}% net margin after labor & LPG</p>
+              <p className="mt-3 text-xs font-medium text-emerald-600">
+                {marginPct}% net margin (after food, payroll, expenses & wastage)
+              </p>
             </CardContent>
           </Card>
         );
@@ -118,7 +149,7 @@ export function DashboardPage() {
             <CardContent className="p-5">
               <div className="flex items-start justify-between">
                 <div>
-                  <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Tracked Meals Today</p>
+                  <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Tracked Meals</p>
                   <p className="mt-1.5 text-2xl font-bold text-slate-900 dark:text-white">{formatNumber(todayMeals)}</p>
                 </div>
                 <div className="rounded-xl bg-sky-50 p-2.5 text-sky-700 dark:bg-sky-950/60">
@@ -126,7 +157,7 @@ export function DashboardPage() {
                 </div>
               </div>
               <p className="mt-3 text-xs text-slate-500">
-                {mealCounts.filter((m) => m.status === 'PENDING_APPROVAL').length} overage count awaiting approval
+                {mealCounts.filter((m) => m.status === 'PENDING_APPROVAL').length} count(s) awaiting manager approval
               </p>
             </CardContent>
           </Card>
@@ -145,7 +176,7 @@ export function DashboardPage() {
                 </div>
               </div>
               <p className="mt-3 text-xs font-medium text-brand-orange">
-                {invoices.filter((i) => i.status !== 'PAID').length} open invoices across tenants
+                {validInvoices.filter((i) => i.status !== 'PAID').length} open · {overdueInvoices} overdue{pendingCheques > 0 ? ` · ${pendingCheques} cheque(s) clearing` : ''}
               </p>
             </CardContent>
           </Card>
@@ -154,21 +185,27 @@ export function DashboardPage() {
         return (
           <Card key={type} className="lg:col-span-2">
             <CardHeader className="flex-row items-center justify-between">
-              <CardTitle>Company-Wise Meal Count Trend</CardTitle>
-              <Badge variant="success">Live Forecast Ready</Badge>
+              <CardTitle>Live Meal Count Variance (Contract vs Actual)</CardTitle>
+              <Badge variant="success">{mealCounts.length} entries</Badge>
             </CardHeader>
             <CardContent className="h-64">
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={MEAL_TREND_DATA}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                  <XAxis dataKey="day" tick={{ fontSize: 12 }} />
-                  <YAxis tick={{ fontSize: 12 }} />
-                  <Tooltip />
-                  <Area type="monotone" dataKey="XYZ" stackId="1" stroke="#0F2547" fill="#0F2547" fillOpacity={0.22} />
-                  <Area type="monotone" dataKey="ABC" stackId="1" stroke="#16A34A" fill="#16A34A" fillOpacity={0.25} />
-                  <Area type="monotone" dataKey="Nova" stackId="1" stroke="#EA580C" fill="#EA580C" fillOpacity={0.2} />
-                </AreaChart>
-              </ResponsiveContainer>
+              {mealTrendData.length === 0 ? (
+                <div className="flex h-full items-center justify-center text-xs text-slate-400">
+                  Add daily meal counts to visualize demand trends.
+                </div>
+              ) : (
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart data={mealTrendData}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                    <XAxis dataKey="date" tick={{ fontSize: 12 }} />
+                    <YAxis tick={{ fontSize: 12 }} />
+                    <Tooltip />
+                    <Area type="monotone" dataKey="Contract" stroke="#0F2547" fill="#0F2547" fillOpacity={0.14} />
+                    <Area type="monotone" dataKey="Planned" stroke="#16A34A" fill="#16A34A" fillOpacity={0.16} />
+                    <Area type="monotone" dataKey="Actual" stroke="#EA580C" fill="#EA580C" fillOpacity={0.2} />
+                  </AreaChart>
+                </ResponsiveContainer>
+              )}
             </CardContent>
           </Card>
         );
@@ -177,7 +214,7 @@ export function DashboardPage() {
           <Card key={type} className="lg:col-span-2">
             <CardHeader className="flex-row items-center justify-between">
               <CardTitle>Revenue vs Food Cost (₹ in Thousands)</CardTitle>
-              <Badge>Dec 2026</Badge>
+              <Badge>Live Portfolio</Badge>
             </CardHeader>
             <CardContent className="h-64">
               <ResponsiveContainer width="100%" height="100%">
@@ -235,15 +272,21 @@ export function DashboardPage() {
               <Badge variant="warning">{lowStock.length}</Badge>
             </CardHeader>
             <CardContent className="space-y-2.5">
-              {lowStock.map((item) => (
-                <div key={item.id} className="flex items-center justify-between rounded-lg bg-orange-50/70 px-3 py-2 dark:bg-orange-950/30">
-                  <div>
-                    <p className="text-xs font-semibold text-slate-900 dark:text-white">{item.name}</p>
-                    <p className="text-[11px] text-slate-500">Min: {item.minimumQuantity} {item.unit}</p>
+              {lowStock.length === 0 ? (
+                <p className="rounded-lg bg-emerald-50/70 px-3 py-4 text-center text-xs font-medium text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-300">
+                  All inventory SKUs are above minimum threshold.
+                </p>
+              ) : (
+                lowStock.slice(0, 5).map((item) => (
+                  <div key={item.id} className="flex items-center justify-between rounded-lg bg-orange-50/70 px-3 py-2 dark:bg-orange-950/30">
+                    <div>
+                      <p className="text-xs font-semibold text-slate-900 dark:text-white">{item.name}</p>
+                      <p className="text-[11px] text-slate-500">Min: {item.minimumQuantity} {item.unit}</p>
+                    </div>
+                    <Badge variant="warning">{item.currentQuantity} {item.unit}</Badge>
                   </div>
-                  <Badge variant="warning">{item.currentQuantity} {item.unit}</Badge>
-                </div>
-              ))}
+                ))
+              )}
               <Link to="/purchase" className="block pt-1 text-center text-xs font-semibold text-navy hover:underline dark:text-sky-300">
                 Review Draft Purchase Requests →
               </Link>
@@ -259,10 +302,14 @@ export function DashboardPage() {
                   <Sparkles className="h-3.5 w-3.5 text-emerald-300" /> AI Copilot
                 </div>
                 <p className="mt-3 text-sm font-semibold leading-snug">
-                  XYZ Manufacturing lunch demand is trending +12.9% above contract baseline.
+                  {pendingOverage
+                    ? `${overageCompany?.name ?? pendingOverage.companyId} ${pendingOverage.mealType} count is +${overagePct}% above contract baseline.`
+                    : expiringMesses > 0
+                      ? `${expiringMesses} mess contract(s) expiring soon — review renewal pricing & terms.`
+                      : `${lowStock.length} low-stock SKU(s) and ${overdueInvoices} overdue invoice(s) need attention today.`}
                 </p>
                 <p className="mt-1.5 text-xs text-sky-100/80">
-                  Auto-drafted shortage PR awaits manager review. AI cannot approve orders without authorization.
+                  All AI insights run strictly on live tenant data with RBAC human approval gates.
                 </p>
               </div>
               <div className="mt-4 flex flex-wrap gap-2">
@@ -287,9 +334,14 @@ export function DashboardPage() {
     <div>
       <PageHeader
         title="Executive Catering Dashboard"
-        description="Real-time overview of menus, meal counts, kitchen shortages, client profitability, and governed workflows."
+        description="Real-time overview of messes, menus, meal counts, events, payments, kitchen shortages, and governed workflows."
         actions={
           <>
+            <Link to="/messes">
+              <Button variant="outline" size="sm">
+                <ClipboardList className="h-3.5 w-3.5" /> Mess & Contracts
+              </Button>
+            </Link>
             <Link to="/config-studio">
               <Button variant="outline" size="sm">
                 <Sliders className="h-3.5 w-3.5" /> Customize Widgets (v{uiLayout.version})
@@ -308,8 +360,35 @@ export function DashboardPage() {
         {visibleWidgets.map((w) => renderWidget(w.type))}
       </div>
 
-      {/* CRM, Onboarding, Attendance & Payroll Command Strip */}
+      {/* Mess, Event, CRM, Onboarding, Attendance & Payroll Command Strip */}
       <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <Link to="/messes" className="block sm:col-span-2">
+          <Card className="border-l-4 border-l-navy transition hover:shadow-md">
+            <CardContent className="flex flex-wrap items-center justify-between gap-2 p-4">
+              <div>
+                <p className="text-[11px] font-semibold uppercase text-slate-500">Active Mess Sites & Contracts</p>
+                <p className="mt-1 text-xl font-bold text-navy dark:text-sky-300">{activeMesses} Active Messes ({messes.length} total)</p>
+              </div>
+              <p className="text-xs text-slate-500">
+                {expiringMesses > 0 ? <span className="font-semibold text-brand-orange">{expiringMesses} expiring soon · </span> : ''}
+                Rate Cards, Auto-Bill & P&L →
+              </p>
+            </CardContent>
+          </Card>
+        </Link>
+        <Link to="/payments" className="block sm:col-span-2">
+          <Card className="border-l-4 border-l-emerald-600 transition hover:shadow-md">
+            <CardContent className="flex flex-wrap items-center justify-between gap-2 p-4">
+              <div>
+                <p className="text-[11px] font-semibold uppercase text-slate-500">Receivables & Cheque Clearance</p>
+                <p className="mt-1 text-xl font-bold text-emerald-700 dark:text-emerald-300">{formatINR(pendingReceivables)} Pending</p>
+              </div>
+              <p className="text-xs text-slate-500">
+                {overdueInvoices} overdue · {pendingCheques} cheque(s) clearing · Collect & Receipts →
+              </p>
+            </CardContent>
+          </Card>
+        </Link>
         <Link to="/crm" className="block">
           <Card className="transition hover:border-navy-400 hover:shadow-md">
             <CardContent className="p-4">

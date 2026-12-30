@@ -240,4 +240,143 @@ describe('Event Bus, End-to-End ERP Integration & Contracts', () => {
     expect(ret?.status).toBe('RETURNED');
     expect(ret?.breakageCharge).toBe(3500);
   });
+
+  it('supports individual mess contracts, renewal, auto-billing with overage, partial->full payments, cheque bounce reversal, and vendor payouts', () => {
+    const c = createContainer();
+
+    // Add a new mess site under an existing company
+    const newMess = c.messFinance.addMess({
+      companyId: 'cmp-xyz',
+      messCode: 'MESS-XYZ-02',
+      messName: 'XYZ Hosur Unit Mess',
+      address: 'Hosur SIPCOT Phase I',
+      city: 'Hosur',
+      state: 'Tamil Nadu',
+      serviceType: 'INDUSTRIAL_MESS',
+      dietaryPolicy: 'VEG_ONLY',
+      seatingCapacity: 450,
+      supervisorName: 'Karthik',
+      supervisorPhone: '+91 98401 66778',
+      contactName: 'Ramesh',
+      contactPhone: '+91 98400 99887',
+      contractNumber: 'CTR-XYZ-HOSUR-2027',
+      startDate: '2027-01-01',
+      endDate: '2027-12-31',
+      billingCycle: 'MONTHLY',
+      paymentTermsDays: 15,
+      taxPercent: 5,
+      securityDeposit: 150000,
+      depositStatus: 'PAID',
+      minDailyMeals: 200,
+      maxDailyMeals: 450,
+      overageApprovalThresholdPct: 10,
+      overageRateMultiplier: 1.15,
+      breakfastRate: 60,
+      lunchRate: 120,
+      dinnerRate: 105,
+      snacksRate: 35,
+      specialTerms: 'Veg only industrial canteen.',
+    });
+    expect(newMess.status).toBe('ACTIVE');
+
+    // Renew expiring mess contract
+    const renewed = c.messFinance.renewMessContract('mess-xyz-1', {
+      newEndDate: '2028-01-15',
+      lunchRate: 125,
+      notes: 'Annual renewal + escalation',
+    });
+    expect(renewed?.status).toBe('ACTIVE');
+    expect(renewed?.endDate).toBe('2028-01-15');
+    expect(renewed?.lunchRate).toBe(125);
+    expect(renewed?.renewalHistory).toHaveLength(1);
+
+    // Seed an approved overage meal count for cmp-xyz in 2027-02 and preview auto-bill
+    c.erp.mealCounts.push({
+      id: 'mc-bill-test-1',
+      companyId: 'cmp-xyz',
+      serviceDate: '2027-02-01',
+      mealType: 'LUNCH',
+      plannedCount: 100,
+      actualCount: 120,
+      contractCount: 100,
+      approvedCount: 120,
+      status: 'APPROVED',
+      requiresApproval: true,
+    });
+    const preview = c.messFinance.previewMessBill('mess-xyz-1', '2027-02', 500);
+    expect(preview).not.toBeNull();
+    expect(preview!.lines).toHaveLength(1);
+    expect(preview!.lines[0].regular).toBe(100);
+    expect(preview!.lines[0].overage).toBe(20);
+    // Regular: 100 * 125 = 12500; Overage: 20 * 125 * 1.1 = 2750; Subtotal = 15250; Discount = 500 -> 14750; GST 5% = 737.5 -> Total 15487.5
+    expect(preview!.subtotal).toBe(15250);
+    expect(preview!.taxAmount).toBe(737.5);
+    expect(preview!.totalAmount).toBe(15487.5);
+
+    // Push generated invoice and test partial -> full payment -> cheque bounce reversal
+    const testInv = {
+      id: 'inv-mess-test-1',
+      invoiceNumber: 'INV-MESS-TEST-01',
+      companyId: 'cmp-xyz',
+      billingPeriodStart: '2027-02-01',
+      billingPeriodEnd: '2027-02-28',
+      dueDate: '2027-03-15',
+      subtotal: preview!.subtotal,
+      taxPercent: preview!.taxPercent,
+      taxAmount: preview!.taxAmount,
+      totalAmount: preview!.totalAmount,
+      paidAmount: 0,
+      status: 'ISSUED' as const,
+      requiresApproval: false,
+    };
+    c.erp.invoices.unshift(testInv);
+
+    const p1 = c.messFinance.recordClientPayment({
+      invoiceId: testInv.id,
+      companyId: testInv.companyId,
+      messId: 'mess-xyz-1',
+      amount: 10000,
+      paymentMethod: 'UPI',
+      referenceNumber: 'UPI123456',
+      paymentDate: '2027-03-01',
+      status: 'CLEARED',
+      notes: 'Part payment',
+    });
+    expect(p1?.invoice.status).toBe('PARTIAL');
+    expect(p1?.invoice.paidAmount).toBe(10000);
+
+    const p2 = c.messFinance.recordClientPayment({
+      invoiceId: testInv.id,
+      companyId: testInv.companyId,
+      messId: 'mess-xyz-1',
+      amount: 5487.5,
+      paymentMethod: 'CHEQUE',
+      referenceNumber: 'CHQ-009911',
+      paymentDate: '2027-03-05',
+      status: 'CLEARED',
+      notes: 'Final cheque',
+    });
+    expect(p2?.invoice.status).toBe('PAID');
+    expect(p2?.invoice.paidAmount).toBe(15487.5);
+
+    // Bounce the cheque -> balance must reverse back to PARTIAL / 10000 paid!
+    const bounced = c.messFinance.updatePaymentStatus(p2!.payment.id, 'BOUNCED');
+    expect(bounced?.payment.status).toBe('BOUNCED');
+    expect(bounced?.invoice?.paidAmount).toBe(10000);
+    expect(bounced?.invoice?.status).toBe('PARTIAL');
+
+    // Vendor payout tracking
+    const payout = c.messFinance.recordVendorPayment({
+      vendorType: 'SUPPLIER',
+      vendorName: 'Kaveri Agro',
+      referenceDoc: 'PO-2027-001',
+      messId: 'mess-xyz-1',
+      amount: 18500,
+      paymentMethod: 'NEFT_RTGS',
+      referenceNumber: 'UTR-VP-001',
+      paymentDate: '2027-03-06',
+      notes: 'Monthly grains settlement',
+    });
+    expect(payout.payoutNumber).toContain('VP-2026-');
+  });
 });

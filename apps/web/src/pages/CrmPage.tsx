@@ -527,7 +527,7 @@ export function CrmPage() {
                 <Button type="button" size="sm" variant="outline" onClick={() => { setShowProposalForm((s) => !s); setShowConvertForm(false); }}>
                   <FileText className="h-3.5 w-3.5" /> Create Quotation
                 </Button>
-                <Link to="/event-bookings">
+                <Link to="/event-bookings" state={{ fromLead: selectedLead }}>
                   <Button type="button" size="sm" variant="outline">
                     <Calendar className="h-3.5 w-3.5 text-violet-600" /> Book Event
                   </Button>

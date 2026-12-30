@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 import type { AgencyCategory, EventBookingStatus, EventType, SubEventShift } from '@catering-erp/contracts';
 import {
   ResponsiveContainer,
@@ -27,8 +27,11 @@ import {
   FileText,
   Boxes,
   Clock,
+  Trash2,
+  Wallet,
 } from 'lucide-react';
 import { useErp } from '@/data/erp-context';
+import type { ClientCrmLead } from '@/data/crm-hr-types';
 import { BILINGUAL_LABELS, type SheetLang } from '@/data/bilingual';
 import {
   buildQuotationWhatsAppUrl,
@@ -69,8 +72,10 @@ export function EventBookingsPage() {
     agencies,
     agencyAllocations,
     equipmentDispatches,
+    businessProfile,
     addEventBooking,
     addSubEvent,
+    deleteEventSubEvent,
     toggleSubEventDish,
     updateEventStatus,
     createEventShortagePR,
@@ -78,6 +83,9 @@ export function EventBookingsPage() {
     addAgency,
     assignAgencyToEvent,
   } = useErp();
+
+  const location = useLocation();
+  const [fromLeadId, setFromLeadId] = useState<string | undefined>(undefined);
 
   const [viewMode, setViewMode] = useState<'BOOKINGS' | 'CALENDAR' | 'AGENCIES'>('BOOKINGS');
   const [selectedId, setSelectedId] = useState<string>(eventBookings[0]?.id ?? '');
@@ -103,6 +111,21 @@ export function EventBookingsPage() {
   const [bVeg, setBVeg] = useState('350');
   const [bNonVeg, setBNonVeg] = useState('0');
   const [bRate, setBRate] = useState('320');
+
+  useEffect(() => {
+    const state = location.state as { fromLead?: ClientCrmLead } | null;
+    const lead = state?.fromLead;
+    if (!lead) return;
+    setFromLeadId(lead.id);
+    setBTitle(`${lead.companyName} Catering Event`);
+    setBType('CORPORATE_EVENT');
+    setBClient(lead.contactName || lead.companyName);
+    setBPhone(lead.contactPhone || '');
+    setBCity(lead.city || 'Chennai');
+    setBVeg(String(lead.expectedDailyMeals || 200));
+    setShowNewBooking(true);
+    setViewMode('BOOKINGS');
+  }, [location.state]);
 
   // Add Sub-Event Form
   const [sTitle, setSTitle] = useState('');
@@ -170,9 +193,10 @@ export function EventBookingsPage() {
       startDate: bStart,
       endDate: bEnd,
       advanceReceived: Number(bAdvance) || 0,
-      taxPercent: 5,
+      taxPercent: businessProfile.defaultTaxPercent,
       miscCharges: 10000,
-      notes: '',
+      leadId: fromLeadId,
+      notes: fromLeadId ? 'Converted from CRM lead enquiry' : '',
       subEvents: [
         {
           title: 'Main Function Meal',
@@ -413,6 +437,9 @@ export function EventBookingsPage() {
                       <Link to="/equipment">
                         <Button size="sm" variant="outline"><Boxes className="h-3.5 w-3.5" /> Gate Pass</Button>
                       </Link>
+                      <Link to="/payments">
+                        <Button size="sm" variant="outline"><Wallet className="h-3.5 w-3.5 text-emerald-600" /> Collect Payment</Button>
+                      </Link>
                     </div>
                   </div>
 
@@ -474,9 +501,23 @@ export function EventBookingsPage() {
                                   <Clock className="mr-1 inline h-3 w-3" /> {se.eventDate} · {se.startTime} ({se.shift}) · {se.venueHall} · {se.servingStyle.replace('_', ' ')}
                                 </p>
                               </div>
-                              <div className="text-right text-xs">
-                                <p className="font-bold text-navy dark:text-sky-300">{formatINR(pax * se.ratePerPlate)}</p>
-                                <p className="text-slate-500">{se.vegGuests}V / {se.nonVegGuests}NV × ₹{se.ratePerPlate}</p>
+                              <div className="flex items-start gap-2 text-right text-xs">
+                                <div>
+                                  <p className="font-bold text-navy dark:text-sky-300">{formatINR(pax * se.ratePerPlate)}</p>
+                                  <p className="text-slate-500">{se.vegGuests}V / {se.nonVegGuests}NV × ₹{se.ratePerPlate}</p>
+                                </div>
+                                {selected.subEvents.length > 1 && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      if (confirm(`Delete function "${se.title}"?`)) deleteEventSubEvent(selected.id, se.id);
+                                    }}
+                                    className="rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600"
+                                    title="Delete sub-event"
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                  </button>
+                                )}
                               </div>
                             </div>
                             {se.specialNotes && <p className="mt-2 rounded-lg bg-amber-50/70 px-3 py-1.5 text-xs text-amber-800 dark:bg-amber-950/30 dark:text-amber-200">{se.specialNotes}</p>}
@@ -660,8 +701,10 @@ export function EventBookingsPage() {
                       <div className="rounded-xl border-2 border-slate-200 bg-white p-6 text-slate-900">
                         <div className="flex items-start justify-between border-b-2 border-navy pb-4">
                           <div>
-                            <h2 className="text-xl font-bold text-navy">Rekha Caters</h2>
+                            <h2 className="text-xl font-bold text-navy">{businessProfile.businessName}</h2>
                             <p className="text-xs text-slate-500">{BILINGUAL_LABELS.quotationTitle[lang]}</p>
+                            <p className="mt-0.5 text-[10px] text-slate-500">{businessProfile.address}</p>
+                            <p className="text-[10px] text-slate-500">GSTIN: {businessProfile.gstin} · FSSAI: {businessProfile.fssaiNumber} · {businessProfile.phone}</p>
                           </div>
                           <div className="text-right text-xs">
                             <p className="font-mono font-bold">{selected.bookingNumber}</p>
@@ -695,6 +738,10 @@ export function EventBookingsPage() {
                           <div className="flex justify-between border-t pt-1.5 text-sm font-bold text-navy"><span>{BILINGUAL_LABELS.grandTotalLabel[lang]}</span><span>{formatINR(selected.totalAmount)}</span></div>
                           <div className="flex justify-between text-emerald-700"><span>{BILINGUAL_LABELS.advanceLabel[lang]}</span><span>{formatINR(selected.advanceReceived)}</span></div>
                           <div className="flex justify-between font-bold text-brand-orange"><span>{BILINGUAL_LABELS.balanceLabel[lang]}</span><span>{formatINR(Math.max(0, selected.totalAmount - selected.advanceReceived))}</span></div>
+                        </div>
+                        <div className="mt-5 flex flex-wrap justify-between border-t pt-3 text-[10px] text-slate-500">
+                          <span>Bank: {businessProfile.bankName} · A/C: {businessProfile.accountNumber} · IFSC: {businessProfile.ifscCode}</span>
+                          <span>UPI: {businessProfile.upiId}</span>
                         </div>
                       </div>
                     </div>

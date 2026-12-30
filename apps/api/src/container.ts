@@ -11,6 +11,7 @@ import { AIGatewayService } from './core/ai-gateway/ai-gateway.service.js';
 import { ErpStateService } from './modules/erp-state.service.js';
 import { CrmHrService } from './modules/crm-hr.service.js';
 import { EventsCateringService } from './modules/events-catering.service.js';
+import { MessFinanceService } from './modules/mess-finance.service.js';
 import { MODULE_CATALOG } from './modules/catalog.js';
 import { registerEventOrchestration } from './modules/event-orchestration.js';
 
@@ -28,6 +29,7 @@ export interface AppContainer {
   erp: ErpStateService;
   crmHr: CrmHrService;
   eventsCatering: EventsCateringService;
+  messFinance: MessFinanceService;
 }
 
 export function createContainer(): AppContainer {
@@ -44,6 +46,7 @@ export function createContainer(): AppContainer {
   const erp = new ErpStateService();
   const crmHr = new CrmHrService(erp);
   const eventsCatering = new EventsCateringService(erp);
+  const messFinance = new MessFinanceService(erp);
 
   // Register all domain modules (validates acyclic dependency graph)
   for (const manifest of MODULE_CATALOG) {
@@ -376,5 +379,6 @@ export function createContainer(): AppContainer {
     erp,
     crmHr,
     eventsCatering,
+    messFinance,
   };
 }
