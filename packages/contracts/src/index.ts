@@ -11,3 +11,4 @@ export * from './ai.js';
 export * from './erp.js';
 export * from './crm-hr.js';
 export * from './events-catering.js';
+export * from './mess-payments.js';

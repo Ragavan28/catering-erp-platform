@@ -8,6 +8,7 @@ import { AppShell } from '@/components/layout/AppShell';
 import { LoginPage } from '@/pages/LoginPage';
 import { DashboardPage } from '@/pages/DashboardPage';
 import { CompaniesPage } from '@/pages/CompaniesPage';
+import { MessContractsPage } from '@/pages/MessContractsPage';
 import { MenusPage } from '@/pages/MenusPage';
 import { WorkflowDesignerPage } from '@/pages/WorkflowDesignerPage';
 import { ConfigStudioPage } from '@/pages/ConfigStudioPage';
@@ -78,6 +79,8 @@ export function App() {
                 <Route path="/crm" element={<CrmPage />} />
                 <Route path="/event-bookings" element={<EventBookingsPage />} />
                 <Route path="/companies" element={<CompaniesPage />} />
+                <Route path="/messes" element={<MessContractsPage />} />
+                <Route path="/messes/:messId" element={<MessContractsPage />} />
                 <Route path="/menus" element={<MenusPage />} />
                 <Route path="/meal-planning" element={<MealPlanningPage />} />
                 <Route path="/recipes" element={<RecipesPage />} />

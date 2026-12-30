@@ -1,13 +1,15 @@
 import { useState } from 'react';
-import { Building2, MapPin, Plus, Calendar, IndianRupee, CheckCircle2 } from 'lucide-react';
-import { useErp } from '@/data/erp-context';
+import { Link } from 'react-router-dom';
+import { Building2, MapPin, Plus, Calendar, IndianRupee, CheckCircle2, ClipboardList, Edit2, X } from 'lucide-react';
+import { useErp, type ClientCompany } from '@/data/erp-context';
 import { Badge, Button, Card, CardContent, Input, PageHeader, Select } from '@/components/ui/primitives';
 import { SmartMediaImage } from '@/components/media/SmartMediaImage';
 import { formatINR } from '@/lib/utils';
 
 export function CompaniesPage() {
-  const { companies, formFields, addCompany } = useErp();
+  const { companies, messes, formFields, addCompany, updateCompany } = useErp();
   const [showAdd, setShowAdd] = useState(false);
+  const [editing, setEditing] = useState<ClientCompany | null>(null);
   const [name, setName] = useState('');
   const [code, setCode] = useState('');
   const [industry, setIndustry] = useState('IT & Software');
@@ -38,15 +40,36 @@ export function CompaniesPage() {
     setShowAdd(false);
   };
 
+  const handleSaveEdit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editing) return;
+    updateCompany(editing.id, {
+      name: editing.name,
+      industry: editing.industry,
+      contactName: editing.contactName,
+      contactEmail: editing.contactEmail,
+      contactPhone: editing.contactPhone,
+      paymentTermsDays: editing.paymentTermsDays,
+      contractEnd: editing.contractEnd,
+      contractStatus: editing.contractStatus,
+    });
+    setEditing(null);
+  };
+
   return (
     <div>
       <PageHeader
         title="Client Companies & Contracts"
-        description="Multi-company profiles with cover photography, campus locations, contract SLA thresholds, and dynamic custom fields."
+        description="Multi-company profiles with linked individual mess sites, campus locations, contract SLA thresholds, and dynamic custom fields."
         actions={
-          <Button onClick={() => setShowAdd((s) => !s)}>
-            <Plus className="h-4 w-4" /> Onboard Company
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Link to="/messes">
+              <Button variant="outline"><ClipboardList className="h-4 w-4" /> Manage Messes & Contracts</Button>
+            </Link>
+            <Button onClick={() => setShowAdd((s) => !s)}>
+              <Plus className="h-4 w-4" /> Onboard Company
+            </Button>
+          </div>
         }
       />
 
@@ -120,11 +143,20 @@ export function CompaniesPage() {
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
         {companies.map((c) => {
           const margin = c.monthlyRevenue > 0 ? Math.round(((c.monthlyRevenue - c.monthlyFoodCost) / c.monthlyRevenue) * 100) : 0;
+          const companyMesses = messes.filter((m) => m.companyId === c.id);
           return (
             <Card key={c.id} className="overflow-hidden transition hover:shadow-elevated">
               <div className="relative h-40">
                 <SmartMediaImage src={c.coverImageUrl} alt={`${c.name} catering profile`} category="COMPANY" className="h-full w-full" />
                 <div className="absolute inset-0 bg-gradient-to-t from-navy-950/85 via-navy-900/25 to-transparent" />
+                <button
+                  type="button"
+                  onClick={() => setEditing(c)}
+                  className="absolute right-3 top-3 rounded-lg bg-white/90 p-1.5 text-slate-700 shadow-sm hover:bg-white"
+                  title="Edit company details"
+                >
+                  <Edit2 className="h-3.5 w-3.5" />
+                </button>
                 <div className="absolute bottom-3 left-4 right-4 flex items-end justify-between">
                   <div className="flex items-center gap-2.5">
                     <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/95 font-bold text-navy shadow-sm">
@@ -148,8 +180,8 @@ export function CompaniesPage() {
                     <p className="text-xs font-bold text-slate-900 dark:text-white">{formatINR(c.monthlyRevenue)}</p>
                   </div>
                   <div>
-                    <p className="text-[10px] uppercase text-slate-500">Meals/Day</p>
-                    <p className="text-xs font-bold text-slate-900 dark:text-white">{c.dailyMealAvg}</p>
+                    <p className="text-[10px] uppercase text-slate-500">Mess Sites</p>
+                    <p className="text-xs font-bold text-navy dark:text-sky-300">{companyMesses.length}</p>
                   </div>
                   <div>
                     <p className="text-[10px] uppercase text-slate-500">Gross %</p>
@@ -168,9 +200,20 @@ export function CompaniesPage() {
                   </p>
                   <p className="flex items-center gap-1.5">
                     <IndianRupee className="h-3.5 w-3.5 text-slate-400" />
-                    Payment Terms: Net {c.paymentTermsDays} days
+                    Payment Terms: Net {c.paymentTermsDays} days · Contact: {c.contactName}
                   </p>
                 </div>
+
+                {companyMesses.length > 0 && (
+                  <div className="space-y-1 rounded-lg bg-sky-50/60 p-2.5 text-[11px] dark:bg-slate-800/60">
+                    {companyMesses.map((m) => (
+                      <Link key={m.id} to={`/messes/${m.id}`} className="flex items-center justify-between hover:underline">
+                        <span className="font-medium text-navy dark:text-sky-200">{m.messName}</span>
+                        <Badge variant={m.status === 'ACTIVE' ? 'success' : 'warning'}>{m.city}</Badge>
+                      </Link>
+                    ))}
+                  </div>
+                )}
 
                 <div className="flex flex-wrap gap-1.5 border-t border-slate-100 pt-3 dark:border-slate-800">
                   {Object.entries(c.customAttributes).map(([k, v]) => (
@@ -179,11 +222,71 @@ export function CompaniesPage() {
                     </Badge>
                   ))}
                 </div>
+
+                <Link to="/messes" className="block text-right text-xs font-semibold text-navy hover:underline dark:text-sky-300">
+                  Manage Messes & Contracts →
+                </Link>
               </CardContent>
             </Card>
           );
         })}
       </div>
+
+      {editing && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm">
+          <Card className="w-full max-w-lg">
+            <CardContent className="p-5">
+              <div className="mb-4 flex items-center justify-between">
+                <h3 className="text-base font-bold text-slate-900 dark:text-white">Edit {editing.code}</h3>
+                <button onClick={() => setEditing(null)} className="rounded p-1 hover:bg-slate-100 dark:hover:bg-slate-800">
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              <form onSubmit={handleSaveEdit} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="sm:col-span-2">
+                  <label className="mb-1 block text-xs font-semibold text-slate-500">Company Name</label>
+                  <Input value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value })} required />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-500">Industry</label>
+                  <Input value={editing.industry} onChange={(e) => setEditing({ ...editing, industry: e.target.value })} />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-500">Contact Person</label>
+                  <Input value={editing.contactName} onChange={(e) => setEditing({ ...editing, contactName: e.target.value })} />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-500">Contact Email</label>
+                  <Input type="email" value={editing.contactEmail} onChange={(e) => setEditing({ ...editing, contactEmail: e.target.value })} />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-500">Contact Phone</label>
+                  <Input value={editing.contactPhone} onChange={(e) => setEditing({ ...editing, contactPhone: e.target.value })} />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-500">Contract End Date</label>
+                  <Input type="date" value={editing.contractEnd} onChange={(e) => setEditing({ ...editing, contractEnd: e.target.value })} />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-500">Payment Terms (Days)</label>
+                  <Input type="number" value={editing.paymentTermsDays} onChange={(e) => setEditing({ ...editing, paymentTermsDays: Number(e.target.value) || 30 })} />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="mb-1 block text-xs font-semibold text-slate-500">Contract Status</label>
+                  <Select value={editing.contractStatus} onChange={(e) => setEditing({ ...editing, contractStatus: e.target.value as 'ACTIVE' | 'EXPIRING_SOON' })}>
+                    <option value="ACTIVE">ACTIVE</option>
+                    <option value="EXPIRING_SOON">EXPIRING_SOON</option>
+                  </Select>
+                </div>
+                <div className="mt-2 flex justify-end gap-2 sm:col-span-2">
+                  <Button type="button" variant="outline" onClick={() => setEditing(null)}>Cancel</Button>
+                  <Button type="submit" variant="success">Save Changes</Button>
+                </div>
+              </form>
+            </CardContent>
+          </Card>
+        </div>
+      )}
     </div>
   );
 }

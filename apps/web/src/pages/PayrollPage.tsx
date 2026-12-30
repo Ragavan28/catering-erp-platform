@@ -35,6 +35,7 @@ export function PayrollPage() {
     employees,
     payrollRuns,
     salaryAdvances,
+    businessProfile,
     generatePayrollRun,
     adjustPayrollItem,
     submitPayrollRun,
@@ -333,8 +334,9 @@ export function PayrollPage() {
             <CardContent className="space-y-5 p-8">
               <div className="flex items-start justify-between border-b-2 border-navy pb-4">
                 <div>
-                  <h2 className="text-xl font-bold text-navy">Rekha Caters</h2>
-                  <p className="text-xs text-slate-500">Corporate & Industrial Mess Management · Chennai, Tamil Nadu</p>
+                  <h2 className="text-xl font-bold text-navy">{businessProfile.businessName}</h2>
+                  <p className="text-xs text-slate-500">{businessProfile.address}</p>
+                  <p className="text-[11px] text-slate-500">GSTIN: {businessProfile.gstin} · FSSAI: {businessProfile.fssaiNumber} · {businessProfile.phone}</p>
                 </div>
                 <div className="text-right">
                   <p className="text-sm font-bold uppercase text-navy">Salary Payslip</p>

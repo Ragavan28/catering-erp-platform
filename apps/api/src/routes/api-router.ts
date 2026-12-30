@@ -22,6 +22,7 @@ import { AppError } from '../core/errors/app-error.js';
 import { buildOpenApiSpec } from '../core/openapi/spec.js';
 import { createCrmHrRouter } from './crm-hr-router.js';
 import { createEventsCateringRouter } from './events-catering-router.js';
+import { createMessFinanceRouter } from './mess-finance-router.js';
 
 function asyncHandler(fn: (req: Request, res: Response, next: NextFunction) => Promise<void> | void) {
   return (req: Request, res: Response, next: NextFunction) => {
@@ -739,6 +740,9 @@ export function createApiRouter(c: AppContainer): Router {
 
   // ---- Hybrid Event / Wedding Bookings, Crockery Gate Pass & Agencies ----
   router.use('/', createEventsCateringRouter(c));
+
+  // ---- Individual Mess Contracts, Auto-Billing & Complete Payments ----
+  router.use('/', createMessFinanceRouter(c));
 
   return router;
 }

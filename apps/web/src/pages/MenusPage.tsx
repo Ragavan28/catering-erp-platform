@@ -105,9 +105,14 @@ export function MenusPage() {
                   </Button>
                 ))}
               </div>
-              <Button size="sm" variant="success" onClick={() => publishCompanyMenus(selectedCompanyId)}>
-                <CheckCircle2 className="h-4 w-4" /> Publish Visual Menu
-              </Button>
+              <div className="flex flex-wrap items-center gap-2">
+                <Link to="/messes">
+                  <Button size="sm" variant="outline">Mess Contracts & Rate Card</Button>
+                </Link>
+                <Button size="sm" variant="success" onClick={() => publishCompanyMenus(selectedCompanyId)}>
+                  <CheckCircle2 className="h-4 w-4" /> Publish Visual Menu
+                </Button>
+              </div>
             </CardContent>
           </Card>
 

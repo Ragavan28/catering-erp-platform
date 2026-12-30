@@ -681,6 +681,13 @@ model ClientContract {
   companyId                   String
   locationId                  String?
   contractNumber              String
+  messName                    String?
+  serviceType                 String    @default("CORPORATE_CAFE")
+  dietaryPolicy               String    @default("VEG_AND_NON_VEG")
+  supervisorName              String?
+  supervisorPhone             String?
+  securityDeposit             Decimal   @default(0) @db.Decimal(14, 2)
+  depositStatus               String    @default("PENDING")
   startDate                   DateTime
   endDate                     DateTime
   breakfastRate               Decimal   @db.Decimal(14, 2)
@@ -690,8 +697,13 @@ model ClientContract {
   minDailyMeals               Int       @default(100)
   maxDailyMeals               Int       @default(1000)
   overageApprovalThresholdPct Decimal   @default(10) @db.Decimal(5, 2)
+  overageRateMultiplier       Decimal   @default(1.1) @db.Decimal(4, 2)
   billingCycle                String    @default("MONTHLY")
   taxPercent                  Decimal   @default(5) @db.Decimal(5, 2)
+  mealSchedule                Json      @default("{}")
+  specialTerms                String?
+  documents                   Json      @default("[]")
+  renewalHistory              Json      @default("[]")
   status                      String    @default("ACTIVE")
   configSnapshot              Json      @default("{}")
   customAttributes            Json      @default("{}")
@@ -1497,11 +1509,15 @@ model Invoice {
   tenantId           String
   companyId          String
   contractId         String?
+  messId             String?
+  eventBookingId     String?
+  billingSource      String              @default("MANUAL")
   invoiceNumber      String
   billingPeriodStart DateTime
   billingPeriodEnd   DateTime
   dueDate            DateTime
   subtotal           Decimal             @db.Decimal(14, 2)
+  discountAmount     Decimal             @default(0) @db.Decimal(14, 2)
   taxPercent         Decimal             @default(5) @db.Decimal(5, 2)
   taxAmount          Decimal             @db.Decimal(14, 2)
   totalAmount        Decimal             @db.Decimal(14, 2)
@@ -1541,10 +1557,13 @@ model Payment {
   id              String              @id @default(cuid())
   tenantId        String
   companyId       String
+  messId          String?
+  eventBookingId  String?
   paymentNumber   String
   amount          Decimal             @db.Decimal(14, 2)
   paymentMethod   String
   referenceNumber String?
+  status          String              @default("CLEARED")
   paymentDate     DateTime
   notes           String?
   recordedBy      String?
@@ -1555,6 +1574,27 @@ model Payment {
 
   @@unique([tenantId, paymentNumber])
   @@index([tenantId, companyId, paymentDate])
+}
+
+model VendorPayment {
+  id              String   @id @default(cuid())
+  tenantId        String
+  payoutNumber    String
+  vendorType      String
+  vendorName      String
+  referenceDoc    String?
+  eventBookingId  String?
+  messId          String?
+  amount          Decimal  @db.Decimal(14, 2)
+  paymentMethod   String
+  referenceNumber String?
+  paymentDate     DateTime
+  notes           String?
+  recordedBy      String?
+  createdAt       DateTime @default(now())
+
+  @@unique([tenantId, payoutNumber])
+  @@index([tenantId, vendorType, paymentDate])
 }
 
 model PaymentAllocation {

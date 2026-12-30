@@ -68,6 +68,27 @@ import {
   SEED_EVENT_BOOKINGS,
 } from './events-catering-seed';
 import { computeEventRawMaterials, recalcEventTotals } from './events-catering-calc';
+import type {
+  PaymentClearanceStatus,
+  PaymentMethodExtended,
+} from '@catering-erp/contracts';
+import type {
+  ClientBusinessProfile,
+  ClientInvoiceLine,
+  ClientMessSite,
+  ClientPayment,
+  ClientStockMovement,
+  ClientSupplier,
+  ClientVendorPayment,
+} from './mess-finance-types';
+import {
+  DEFAULT_BUSINESS_PROFILE,
+  SEED_MESSES,
+  SEED_PAYMENTS,
+  SEED_STOCK_MOVEMENTS,
+  SEED_SUPPLIERS,
+  SEED_VENDOR_PAYMENTS,
+} from './mess-finance-seed';
 
 const STORAGE_KEY = 'rekha_caters_erp_state_v1';
 
@@ -200,7 +221,7 @@ export interface ClientPurchaseRequest {
   id: string;
   requestNumber: string;
   source: 'MANUAL' | 'RULE_AUTO' | 'EVENT_SHORTAGE' | 'AI_DRAFT';
-  status: 'DRAFT' | 'PENDING_APPROVAL' | 'APPROVED' | 'RECEIVED';
+  status: 'DRAFT' | 'PENDING_APPROVAL' | 'APPROVED' | 'RECEIVED' | 'REJECTED';
   neededByDate: string;
   totalEstimatedAmount: number;
   itemSummary: string;
@@ -210,12 +231,13 @@ export interface ClientPurchaseRequest {
 export interface ClientMealCount {
   id: string;
   companyId: string;
+  messId?: string;
   serviceDate: string;
   mealType: MealType;
   plannedCount: number;
   actualCount: number;
   contractCount: number;
-  status: 'PENDING_APPROVAL' | 'APPROVED';
+  status: 'PENDING_APPROVAL' | 'APPROVED' | 'REJECTED';
 }
 
 export interface ClientProductionPlan {
@@ -279,18 +301,30 @@ export interface ClientExpense {
   amount: number;
   expenseDate: string;
   status: 'SUBMITTED' | 'APPROVED';
+  messId?: string;
+  eventBookingId?: string;
+  paymentRef?: string;
 }
 
 export interface ClientInvoice {
   id: string;
   invoiceNumber: string;
   companyId: string;
+  messId?: string;
+  eventBookingId?: string;
+  billingSource?: 'MESS_AUTO' | 'EVENT_BOOKING' | 'MANUAL';
   period: string;
   dueDate: string;
+  subtotal?: number;
+  discountAmount?: number;
+  taxPercent?: number;
+  taxAmount?: number;
   totalAmount: number;
   paidAmount: number;
-  status: 'PENDING_APPROVAL' | 'ISSUED' | 'PARTIAL' | 'PAID';
+  status: 'PENDING_APPROVAL' | 'ISSUED' | 'PARTIAL' | 'PAID' | 'VOID';
   ruleVersion: number;
+  lines?: ClientInvoiceLine[];
+  notes?: string;
 }
 
 export interface ClientConfigVersion {
@@ -657,9 +691,11 @@ const SEED_PRs: ClientPurchaseRequest[] = [
 ];
 
 const SEED_MEAL_COUNTS: ClientMealCount[] = [
-  { id: 'mc-1', companyId: 'cmp-abc', serviceDate: '2026-12-28', mealType: 'LUNCH', plannedCount: 560, actualCount: 575, contractCount: 520, status: 'APPROVED' },
-  { id: 'mc-2', companyId: 'cmp-xyz', serviceDate: '2026-12-28', mealType: 'LUNCH', plannedCount: 1050, actualCount: 1185, contractCount: 1050, status: 'PENDING_APPROVAL' },
-  { id: 'mc-3', companyId: 'cmp-nova', serviceDate: '2026-12-28', mealType: 'BREAKFAST', plannedCount: 340, actualCount: 332, contractCount: 340, status: 'APPROVED' },
+  { id: 'mc-1', companyId: 'cmp-abc', messId: 'mess-abc-1', serviceDate: '2026-12-28', mealType: 'LUNCH', plannedCount: 560, actualCount: 575, contractCount: 520, status: 'APPROVED' },
+  { id: 'mc-2', companyId: 'cmp-xyz', messId: 'mess-xyz-1', serviceDate: '2026-12-28', mealType: 'LUNCH', plannedCount: 1050, actualCount: 1185, contractCount: 1050, status: 'PENDING_APPROVAL' },
+  { id: 'mc-3', companyId: 'cmp-nova', messId: 'mess-nova-1', serviceDate: '2026-12-28', mealType: 'BREAKFAST', plannedCount: 340, actualCount: 332, contractCount: 340, status: 'APPROVED' },
+  { id: 'mc-4', companyId: 'cmp-abc', messId: 'mess-abc-1', serviceDate: '2026-12-27', mealType: 'BREAKFAST', plannedCount: 450, actualCount: 465, contractCount: 480, status: 'APPROVED' },
+  { id: 'mc-5', companyId: 'cmp-xyz', messId: 'mess-xyz-2', serviceDate: '2026-12-27', mealType: 'DINNER', plannedCount: 280, actualCount: 295, contractCount: 300, status: 'APPROVED' },
 ];
 
 const SEED_PRODUCTION_PLANS: ClientProductionPlan[] = [
@@ -681,9 +717,29 @@ const SEED_EXPENSES: ClientExpense[] = [
 ];
 
 const SEED_INVOICES: ClientInvoice[] = [
-  { id: 'invce-1', invoiceNumber: 'INV-2026-0412', companyId: 'cmp-abc', period: 'Dec 2026', dueDate: '2027-01-30', totalAmount: 1480000, paidAmount: 980000, status: 'PARTIAL', ruleVersion: 1 },
-  { id: 'invce-2', invoiceNumber: 'INV-2026-0413', companyId: 'cmp-xyz', period: 'Dec 2026', dueDate: '2027-01-15', totalAmount: 1920000, paidAmount: 1920000, status: 'PAID', ruleVersion: 1 },
-  { id: 'invce-3', invoiceNumber: 'INV-2026-0414', companyId: 'cmp-nova', period: 'Dec 2026', dueDate: '2027-01-30', totalAmount: 860000, paidAmount: 0, status: 'PENDING_APPROVAL', ruleVersion: 1 },
+  {
+    id: 'invce-1', invoiceNumber: 'INV-2026-0412', companyId: 'cmp-abc', messId: 'mess-abc-1', billingSource: 'MESS_AUTO', period: 'Dec 2026', dueDate: '2027-01-30',
+    subtotal: 1409524, discountAmount: 0, taxPercent: 5, taxAmount: 70476, totalAmount: 1480000, paidAmount: 980000, status: 'PARTIAL', ruleVersion: 2,
+    lines: [
+      { description: 'Breakfast Service (ABC OMR Mess)', mealType: 'BREAKFAST', quantity: 6150, unitPrice: 68, lineTotal: 418200 },
+      { description: 'Lunch Service (ABC OMR Mess)', mealType: 'LUNCH', quantity: 7343, unitPrice: 135, lineTotal: 991324 },
+    ],
+  },
+  {
+    id: 'invce-2', invoiceNumber: 'INV-2026-0413', companyId: 'cmp-xyz', messId: 'mess-xyz-1', billingSource: 'MESS_AUTO', period: 'Dec 2026', dueDate: '2027-01-15',
+    subtotal: 1828571, discountAmount: 0, taxPercent: 5, taxAmount: 91429, totalAmount: 1920000, paidAmount: 1920000, status: 'PAID', ruleVersion: 2,
+    lines: [
+      { description: 'Shift-A Breakfast (Sriperumbudur)', mealType: 'BREAKFAST', quantity: 9600, unitPrice: 58, lineTotal: 556800 },
+      { description: 'Plant Lunch Meals (Sriperumbudur)', mealType: 'LUNCH', quantity: 11059, unitPrice: 115, lineTotal: 1271771 },
+    ],
+  },
+  {
+    id: 'invce-3', invoiceNumber: 'INV-2026-0414', companyId: 'cmp-nova', messId: 'mess-nova-1', billingSource: 'MESS_AUTO', period: 'Dec 2026', dueDate: '2026-12-20',
+    subtotal: 819048, discountAmount: 0, taxPercent: 5, taxAmount: 40952, totalAmount: 860000, paidAmount: 0, status: 'PENDING_APPROVAL', ruleVersion: 2,
+    lines: [
+      { description: 'Hospital Dietary Full-Day Meals (Adyar)', mealType: 'LUNCH', quantity: 5649, unitPrice: 145, lineTotal: 819048 },
+    ],
+  },
 ];
 
 const SEED_NOTIFICATIONS: ClientNotification[] = [
@@ -768,6 +824,12 @@ interface ErpContextValue {
   equipmentDispatches: ClientEquipmentDispatch[];
   agencies: ClientCateringAgency[];
   agencyAllocations: ClientEventAgencyAllocation[];
+  messes: ClientMessSite[];
+  payments: ClientPayment[];
+  vendorPayments: ClientVendorPayment[];
+  suppliers: ClientSupplier[];
+  stockMovements: ClientStockMovement[];
+  businessProfile: ClientBusinessProfile;
   expenses: ClientExpense[];
   invoices: ClientInvoice[];
   notifications: ClientNotification[];
@@ -796,7 +858,7 @@ interface ErpContextValue {
   createPurchaseRequest: (input: { source: ClientPurchaseRequest['source']; neededByDate: string; items: ClientPurchaseRequestItem[] }) => ClientPurchaseRequest;
   approvePR: (prId: string) => void;
   receivePurchaseOrder: (prId: string) => void;
-  addMealCount: (input: { companyId: string; serviceDate: string; mealType: MealType; plannedCount: number; actualCount: number; contractCount: number }) => void;
+  addMealCount: (input: { companyId: string; messId?: string; serviceDate: string; mealType: MealType; plannedCount: number; actualCount: number; contractCount: number }) => void;
   approveMealCount: (id: string) => void;
   advanceProductionStatus: (id: string) => void;
   logWastage: (input: { serviceDate: string; foodItemName: string; preparedQty: number; wastedQty: number; unitCostPerKg: number; reason: string }) => void;
@@ -891,13 +953,36 @@ interface ErpContextValue {
   addAgency: (input: { name: string; category: AgencyCategory; contactPerson: string; phone: string; billingModel: 'PER_STAFF' | 'PER_PLATE' | 'FIXED_EVENT'; defaultRate: number; city: string }) => void;
   assignAgencyToEvent: (input: { eventBookingId: string; subEventId?: string; agencyId: string; headcountOrPlates: number; agreedRate: number; roleDescription: string }) => void;
   addEquipmentItem: (input: { code: string; name: string; tamilName?: string; category: EquipmentCategory; ownership: 'OWN' | 'RENTED'; totalQuantity: number; rentalRatePerEvent: number; replacementCost: number; unit: string; storageLocation?: string }) => void;
+  updateEquipmentItem: (id: string, patch: Partial<ClientEquipmentItem>) => void;
+  deleteEquipmentItem: (id: string) => void;
+  deleteEventSubEvent: (bookingId: string, subEventId: string) => void;
   dispatchEquipment: (input: { eventBookingId: string; vehicleNumber?: string; supervisorName: string; dispatchDate: string; expectedReturnDate: string; notes: string; lines: Array<{ equipmentItemId: string; dispatchedQty: number }> }) => ClientEquipmentDispatch;
   returnEquipmentDispatch: (dispatchId: string, returnDate: string, lines: Array<{ equipmentItemId: string; returnedQty: number; damagedQty: number; missingQty: number }>, notes?: string) => void;
+  addMess: (input: Omit<ClientMessSite, 'id' | 'status' | 'mealSchedule' | 'documents' | 'renewalHistory'>) => ClientMessSite;
+  updateMess: (id: string, patch: Partial<ClientMessSite>) => void;
+  renewMessContract: (messId: string, input: { newEndDate: string; breakfastRate?: number; lunchRate?: number; dinnerRate?: number; snacksRate?: number; notes: string }) => void;
+  addMessDocument: (messId: string, label: string, ref: string) => void;
+  generateMessBill: (messId: string, billingMonth: string, discountAmount?: number, dueDate?: string) => { ok: boolean; invoiceNumber?: string; totalAmount?: number };
+  updateInventoryItem: (id: string, patch: Partial<ClientInventoryItem>) => void;
+  deleteInventoryItem: (id: string) => void;
+  rejectPR: (prId: string) => void;
+  rejectMealCount: (id: string) => void;
+  deleteMealCount: (id: string) => void;
+  addProductionPlan: (input: Omit<ClientProductionPlan, 'id' | 'status'>) => void;
+  deleteWastageLog: (id: string) => void;
+  deleteExpense: (id: string) => void;
+  updateCompany: (id: string, patch: Partial<ClientCompany>) => void;
+  addSupplier: (input: Omit<ClientSupplier, 'id'>) => void;
+  deleteSupplier: (id: string) => void;
   addExpense: (exp: Omit<ClientExpense, 'id' | 'status'>) => void;
   approveExpense: (id: string) => void;
-  addInvoice: (input: { companyId: string; period: string; dueDate: string; totalAmount: number }) => void;
+  addInvoice: (input: { companyId: string; messId?: string; eventBookingId?: string; billingSource?: ClientInvoice['billingSource']; period: string; dueDate: string; totalAmount: number; subtotal?: number; discountAmount?: number; taxPercent?: number; taxAmount?: number; lines?: ClientInvoiceLine[]; notes?: string }) => ClientInvoice;
   approveInvoice: (id: string) => void;
-  recordPayment: (invoiceId: string, amount: number) => void;
+  voidInvoice: (id: string) => void;
+  recordPayment: (invoiceId: string, amount: number, details?: { paymentMethod?: PaymentMethodExtended; referenceNumber?: string; paymentDate?: string; status?: PaymentClearanceStatus; notes?: string }) => ClientPayment | null;
+  updatePaymentClearance: (paymentId: string, nextStatus: PaymentClearanceStatus) => void;
+  recordVendorPayment: (input: Omit<ClientVendorPayment, 'id' | 'payoutNumber'>) => ClientVendorPayment;
+  updateBusinessProfile: (profile: ClientBusinessProfile) => void;
   toggleModule: (moduleId: string, enabled: boolean) => { ok: boolean; message: string; dependents?: string[] };
   addRule: (rule: BusinessRuleDTO) => void;
   addFormField: (field: DynamicFieldDefinition) => void;
@@ -949,6 +1034,12 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
   const [equipmentDispatches, setEquipmentDispatches] = useState<ClientEquipmentDispatch[]>((initial?.equipmentDispatches as ClientEquipmentDispatch[]) ?? SEED_EQUIPMENT_DISPATCHES);
   const [agencies, setAgencies] = useState<ClientCateringAgency[]>((initial?.agencies as ClientCateringAgency[]) ?? SEED_AGENCIES);
   const [agencyAllocations, setAgencyAllocations] = useState<ClientEventAgencyAllocation[]>((initial?.agencyAllocations as ClientEventAgencyAllocation[]) ?? SEED_AGENCY_ALLOCATIONS);
+  const [messes, setMesses] = useState<ClientMessSite[]>((initial?.messes as ClientMessSite[]) ?? SEED_MESSES);
+  const [payments, setPayments] = useState<ClientPayment[]>((initial?.payments as ClientPayment[]) ?? SEED_PAYMENTS);
+  const [vendorPayments, setVendorPayments] = useState<ClientVendorPayment[]>((initial?.vendorPayments as ClientVendorPayment[]) ?? SEED_VENDOR_PAYMENTS);
+  const [suppliers, setSuppliers] = useState<ClientSupplier[]>((initial?.suppliers as ClientSupplier[]) ?? SEED_SUPPLIERS);
+  const [stockMovements, setStockMovements] = useState<ClientStockMovement[]>((initial?.stockMovements as ClientStockMovement[]) ?? SEED_STOCK_MOVEMENTS);
+  const [businessProfile, setBusinessProfile] = useState<ClientBusinessProfile>((initial?.businessProfile as ClientBusinessProfile) ?? DEFAULT_BUSINESS_PROFILE);
   const [expenses, setExpenses] = useState<ClientExpense[]>((initial?.expenses as ClientExpense[]) ?? SEED_EXPENSES);
   const [invoices, setInvoices] = useState<ClientInvoice[]>((initial?.invoices as ClientInvoice[]) ?? SEED_INVOICES);
   const [notifications, setNotifications] = useState<ClientNotification[]>((initial?.notifications as ClientNotification[]) ?? SEED_NOTIFICATIONS);
@@ -973,7 +1064,7 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
           mealCounts, productionPlans, wastageLogs, employees, crmLeads, crmActivities,
           crmProposals, onboardings, attendanceRecords, leaveRequests, shiftRosters,
           salaryAdvances, payrollRuns, eventBookings, equipmentItems, equipmentDispatches,
-          agencies, agencyAllocations, expenses, invoices,
+          agencies, agencyAllocations, messes, payments, vendorPayments, suppliers, stockMovements, businessProfile, expenses, invoices,
           notifications, rules, formFields, configVersions, workflows, uiLayout, auditLogs,
         }),
       );
@@ -985,7 +1076,7 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
     mealCounts, productionPlans, wastageLogs, employees, crmLeads, crmActivities,
     crmProposals, onboardings, attendanceRecords, leaveRequests, shiftRosters,
     salaryAdvances, payrollRuns, eventBookings, equipmentItems, equipmentDispatches,
-    agencies, agencyAllocations, expenses, invoices,
+    agencies, agencyAllocations, messes, payments, vendorPayments, suppliers, stockMovements, businessProfile, expenses, invoices,
     notifications, rules, formFields, configVersions, workflows, uiLayout, auditLogs,
   ]);
 
@@ -1125,14 +1216,31 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
   };
 
   const adjustInventoryStock = (id: string, delta: number, reason: string) => {
+    const item = inventory.find((i) => i.id === id);
+    const nextBalance = item ? Math.max(0, Math.round((item.currentQuantity + delta) * 100) / 100) : 0;
     setInventory((prev) =>
       prev.map((i) =>
         i.id === id
-          ? { ...i, currentQuantity: Math.max(0, Math.round((i.currentQuantity + delta) * 100) / 100) }
+          ? { ...i, currentQuantity: nextBalance }
           : i,
       ),
     );
-    addAudit('stock-movement', delta >= 0 ? 'CREATE' : 'UPDATE', `Adjusted stock for ${id} by ${delta >= 0 ? '+' : ''}${delta} (${reason})`);
+    if (item) {
+      setStockMovements((prev) => [
+        {
+          id: `sm-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+          inventoryItemId: id,
+          itemName: item.name,
+          movementType: delta >= 0 ? 'ADJUSTMENT_IN' : 'ADJUSTMENT_OUT',
+          quantity: Math.abs(delta),
+          balanceAfter: nextBalance,
+          reason,
+          createdAt: new Date().toISOString().slice(0, 16).replace('T', ' '),
+        },
+        ...prev,
+      ]);
+    }
+    addAudit('stock-movement', delta >= 0 ? 'CREATE' : 'UPDATE', `Adjusted stock for ${item?.name ?? id} by ${delta >= 0 ? '+' : ''}${delta} (${reason})`);
   };
 
   const createPurchaseRequest = (input: { source: ClientPurchaseRequest['source']; neededByDate: string; items: ClientPurchaseRequestItem[] }): ClientPurchaseRequest => {
@@ -1162,19 +1270,33 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
     const target = purchaseRequests.find((p) => p.id === prId);
     if (!target || target.status === 'RECEIVED') return;
     if (target.items?.length) {
+      const nextMovements: ClientStockMovement[] = [];
       setInventory((prev) =>
         prev.map((inv) => {
           const match = target.items!.find((it) => it.inventoryItemId === inv.id);
-          return match ? { ...inv, currentQuantity: Math.round((inv.currentQuantity + match.requestedQty) * 100) / 100 } : inv;
+          if (!match) return inv;
+          const balanceAfter = Math.round((inv.currentQuantity + match.requestedQty) * 100) / 100;
+          nextMovements.push({
+            id: `sm-grn-${Date.now()}-${inv.id}`,
+            inventoryItemId: inv.id,
+            itemName: inv.name,
+            movementType: 'IN_GRN',
+            quantity: match.requestedQty,
+            balanceAfter,
+            reason: `GRN for ${target.requestNumber}`,
+            createdAt: new Date().toISOString().slice(0, 16).replace('T', ' '),
+          });
+          return { ...inv, currentQuantity: balanceAfter };
         }),
       );
+      if (nextMovements.length > 0) setStockMovements((prev) => [...nextMovements, ...prev]);
     }
     setPurchaseRequests((prev) => prev.map((p) => (p.id === prId ? { ...p, status: 'RECEIVED' } : p)));
     addAudit('purchase-management', 'UPDATE', `GRN received for ${target.requestNumber} — stock updated in Inventory`);
     addNotification('SUCCESS', `GRN Completed: ${target.requestNumber}`, 'Received quantities have been added to Inventory stock.');
   };
 
-  const addMealCount = (input: { companyId: string; serviceDate: string; mealType: MealType; plannedCount: number; actualCount: number; contractCount: number }) => {
+  const addMealCount = (input: { companyId: string; messId?: string; serviceDate: string; mealType: MealType; plannedCount: number; actualCount: number; contractCount: number }) => {
     const overage = input.actualCount > input.contractCount;
     const mc: ClientMealCount = {
       id: `mc-${Date.now()}`,
@@ -1952,21 +2074,31 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
     addAudit('expense-management', 'APPROVE', `Approved expense ${id}`);
   };
 
-  const addInvoice = (input: { companyId: string; period: string; dueDate: string; totalAmount: number }) => {
+  const addInvoice: ErpContextValue['addInvoice'] = (input) => {
     const requiresOwner = input.totalAmount > 250000;
     const inv: ClientInvoice = {
       id: `invce-${Date.now()}`,
-      invoiceNumber: `INV-2026-${415 + invoices.length}`,
+      invoiceNumber: `${input.billingSource === 'EVENT_BOOKING' ? 'INV-EVT' : input.billingSource === 'MESS_AUTO' ? 'INV-MESS' : 'INV-2026'}-${415 + invoices.length}`,
       companyId: input.companyId,
+      messId: input.messId,
+      eventBookingId: input.eventBookingId,
+      billingSource: input.billingSource ?? 'MANUAL',
       period: input.period,
       dueDate: input.dueDate,
+      subtotal: input.subtotal ?? input.totalAmount,
+      discountAmount: input.discountAmount ?? 0,
+      taxPercent: input.taxPercent ?? businessProfile.defaultTaxPercent,
+      taxAmount: input.taxAmount ?? 0,
       totalAmount: input.totalAmount,
       paidAmount: 0,
       status: requiresOwner ? 'PENDING_APPROVAL' : 'ISSUED',
       ruleVersion: configVersions.find((v) => v.configKey === 'pricing.default_markup' && v.status === 'PUBLISHED')?.version ?? 1,
+      lines: input.lines,
+      notes: input.notes,
     };
     setInvoices((prev) => [inv, ...prev]);
-    addAudit('invoice-management', 'CREATE', `Created ${inv.invoiceNumber} for ₹${inv.totalAmount.toLocaleString('en-IN')}`);
+    addAudit('invoice-management', 'CREATE', `Created ${inv.invoiceNumber} (${inv.billingSource}) for ₹${inv.totalAmount.toLocaleString('en-IN')}`);
+    return inv;
   };
 
   const approveInvoice = (id: string) => {
@@ -2072,15 +2204,247 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
     addAudit('system-configuration', 'ROLLBACK', 'Restored default dashboard widget layout');
   };
 
-  const recordPayment = (invoiceId: string, amount: number) => {
-    setInvoices((prev) =>
-      prev.map((inv) => {
-        if (inv.id !== invoiceId) return inv;
-        const paidAmount = Math.min(inv.totalAmount, inv.paidAmount + amount);
-        return { ...inv, paidAmount, status: paidAmount >= inv.totalAmount ? 'PAID' : 'PARTIAL' };
+  const recordPayment: ErpContextValue['recordPayment'] = (invoiceId, amount, details) => {
+    const inv = invoices.find((i) => i.id === invoiceId);
+    if (!inv) return null;
+    const status: PaymentClearanceStatus = details?.status ?? 'CLEARED';
+    const payment: ClientPayment = {
+      id: `pay-${Date.now()}`,
+      paymentNumber: `PAY-2026-${893 + payments.length}`,
+      companyId: inv.companyId,
+      invoiceId,
+      invoiceNumber: inv.invoiceNumber,
+      messId: inv.messId,
+      eventBookingId: inv.eventBookingId,
+      amount: round2(amount),
+      paymentMethod: details?.paymentMethod ?? 'BANK_TRANSFER',
+      referenceNumber: details?.referenceNumber ?? '',
+      paymentDate: details?.paymentDate ?? new Date().toISOString().slice(0, 10),
+      status,
+      notes: details?.notes ?? '',
+      receivedBy: 'owner@rekhacaters.com',
+    };
+    setPayments((prev) => [payment, ...prev]);
+    if (status === 'CLEARED') {
+      setInvoices((prev) =>
+        prev.map((x) => {
+          if (x.id !== invoiceId) return x;
+          const paidAmount = Math.min(x.totalAmount, round2(x.paidAmount + amount));
+          return { ...x, paidAmount, status: paidAmount >= x.totalAmount ? 'PAID' : 'PARTIAL' };
+        }),
+      );
+    }
+    addAudit('payment-management', 'CREATE', `Recorded ${payment.paymentMethod} payment ${payment.paymentNumber} of ₹${amount.toLocaleString('en-IN')} against ${inv.invoiceNumber} (${status})`);
+    addNotification('SUCCESS', `Payment Recorded: ${payment.paymentNumber}`, `₹${Math.round(amount).toLocaleString('en-IN')} via ${payment.paymentMethod} for ${inv.invoiceNumber}.`);
+    return payment;
+  };
+
+  const updatePaymentClearance = (paymentId: string, nextStatus: PaymentClearanceStatus) => {
+    const target = payments.find((p) => p.id === paymentId);
+    if (!target || target.status === nextStatus) return;
+    setPayments((prev) => prev.map((p) => (p.id === paymentId ? { ...p, status: nextStatus } : p)));
+    if (target.status === 'CLEARED' && nextStatus === 'BOUNCED') {
+      setInvoices((prev) =>
+        prev.map((inv) => {
+          if (inv.id !== target.invoiceId) return inv;
+          const paidAmount = Math.max(0, round2(inv.paidAmount - target.amount));
+          return { ...inv, paidAmount, status: paidAmount <= 0 ? 'ISSUED' : 'PARTIAL' };
+        }),
+      );
+      addNotification('CRITICAL', `Cheque / Payment Bounced: ${target.paymentNumber}`, `Reversed ₹${Math.round(target.amount).toLocaleString('en-IN')} on ${target.invoiceNumber}.`);
+    } else if (target.status !== 'CLEARED' && nextStatus === 'CLEARED') {
+      setInvoices((prev) =>
+        prev.map((inv) => {
+          if (inv.id !== target.invoiceId) return inv;
+          const paidAmount = Math.min(inv.totalAmount, round2(inv.paidAmount + target.amount));
+          return { ...inv, paidAmount, status: paidAmount >= inv.totalAmount ? 'PAID' : 'PARTIAL' };
+        }),
+      );
+      addNotification('SUCCESS', `Payment Cleared: ${target.paymentNumber}`, `Credited ₹${Math.round(target.amount).toLocaleString('en-IN')} on ${target.invoiceNumber}.`);
+    }
+    addAudit('payment-management', 'UPDATE', `Payment ${target.paymentNumber} status changed ${target.status} → ${nextStatus}`);
+  };
+
+  const recordVendorPayment: ErpContextValue['recordVendorPayment'] = (input) => {
+    const rec: ClientVendorPayment = {
+      id: `vpay-${Date.now()}`,
+      payoutNumber: `VP-2026-${103 + vendorPayments.length}`,
+      ...input,
+    };
+    setVendorPayments((prev) => [rec, ...prev]);
+    addAudit('payment-management', 'CREATE', `Paid ${rec.vendorType} "${rec.vendorName}" ₹${rec.amount.toLocaleString('en-IN')} (${rec.payoutNumber})`);
+    addNotification('INFO', `Vendor Payout Recorded: ${rec.payoutNumber}`, `${rec.vendorName} — ₹${Math.round(rec.amount).toLocaleString('en-IN')} via ${rec.paymentMethod}.`);
+    return rec;
+  };
+
+  const addMess: ErpContextValue['addMess'] = (input) => {
+    const rec: ClientMessSite = {
+      id: `mess-${Date.now()}`,
+      ...input,
+      status: 'ACTIVE',
+      mealSchedule: {
+        BREAKFAST: { enabled: input.breakfastRate > 0, startTime: '07:30', endTime: '09:30' },
+        LUNCH: { enabled: input.lunchRate > 0, startTime: '12:00', endTime: '14:30' },
+        DINNER: { enabled: input.dinnerRate > 0, startTime: '19:30', endTime: '21:30' },
+        SNACKS: { enabled: input.snacksRate > 0, startTime: '16:00', endTime: '17:30' },
+      },
+      documents: [],
+      renewalHistory: [],
+    };
+    setMesses((prev) => [rec, ...prev]);
+    addAudit('client-contract-management', 'CREATE', `Created mess contract "${rec.messName}" (${rec.contractNumber})`);
+    addNotification('SUCCESS', `Mess Contract Created: ${rec.messCode}`, `${rec.messName} — active until ${rec.endDate}.`);
+    return rec;
+  };
+
+  const updateMess = (id: string, patch: Partial<ClientMessSite>) => {
+    setMesses((prev) => prev.map((m) => (m.id === id ? { ...m, ...patch } : m)));
+    addAudit('client-contract-management', 'UPDATE', `Updated mess contract details (${id})`);
+  };
+
+  const renewMessContract: ErpContextValue['renewMessContract'] = (messId, input) => {
+    setMesses((prev) =>
+      prev.map((m) => {
+        if (m.id !== messId) return m;
+        return {
+          ...m,
+          endDate: input.newEndDate,
+          breakfastRate: input.breakfastRate ?? m.breakfastRate,
+          lunchRate: input.lunchRate ?? m.lunchRate,
+          dinnerRate: input.dinnerRate ?? m.dinnerRate,
+          snacksRate: input.snacksRate ?? m.snacksRate,
+          status: 'ACTIVE',
+          renewalHistory: [
+            { version: m.renewalHistory.length + 1, renewedAt: new Date().toISOString().slice(0, 10), previousEndDate: m.endDate, newEndDate: input.newEndDate, notes: input.notes },
+            ...m.renewalHistory,
+          ],
+        };
       }),
     );
-    addAudit('payment-management', 'CREATE', `Recorded payment of ₹${amount.toLocaleString('en-IN')} against ${invoiceId}`);
+    addAudit('client-contract-management', 'UPDATE', `Renewed mess contract ${messId} until ${input.newEndDate}`);
+    addNotification('SUCCESS', 'Mess Contract Renewed', `Extended through ${input.newEndDate} with updated rate card.`);
+  };
+
+  const addMessDocument = (messId: string, label: string, ref: string) => {
+    setMesses((prev) =>
+      prev.map((m) =>
+        m.id === messId
+          ? { ...m, documents: [{ label, ref, uploadedAt: new Date().toISOString().slice(0, 10) }, ...m.documents] }
+          : m,
+      ),
+    );
+    addAudit('client-contract-management', 'UPDATE', `Attached contract doc "${label}" to ${messId}`);
+  };
+
+  const generateMessBill = (messId: string, billingMonth: string, discountAmount = 0, dueDate?: string) => {
+    const mess = messes.find((m) => m.id === messId);
+    if (!mess) return { ok: false };
+    const counts = mealCounts.filter((mc) => (mc.messId === messId || (!mc.messId && mc.companyId === mess.companyId)) && mc.serviceDate.startsWith(billingMonth) && mc.status === 'APPROVED');
+    const rateFor = (mt: MealType) => (mt === 'BREAKFAST' ? mess.breakfastRate : mt === 'DINNER' ? mess.dinnerRate : mt === 'SNACKS' ? mess.snacksRate : mess.lunchRate);
+    const lines: ClientInvoiceLine[] = [];
+    if (counts.length > 0) {
+      for (const mc of counts) {
+        const rate = rateFor(mc.mealType);
+        const reg = Math.min(mc.actualCount, mc.contractCount);
+        const ovg = Math.max(0, mc.actualCount - mc.contractCount);
+        if (reg > 0) lines.push({ description: `${mess.messName} — ${mc.mealType} (${mc.serviceDate})`, mealType: mc.mealType, quantity: reg, unitPrice: rate, lineTotal: round2(reg * rate) });
+        if (ovg > 0) {
+          const ovgRate = round2(rate * mess.overageRateMultiplier);
+          lines.push({ description: `${mess.messName} — ${mc.mealType} Overage (${mc.serviceDate})`, mealType: mc.mealType, quantity: ovg, unitPrice: ovgRate, lineTotal: round2(ovg * ovgRate) });
+        }
+      }
+    } else {
+      const avgDaily = Math.round((mess.minDailyMeals + mess.maxDailyMeals) / 2);
+      if (mess.lunchRate > 0) lines.push({ description: `${mess.messName} — Monthly Lunch Estimate (26 days)`, mealType: 'LUNCH', quantity: avgDaily * 26, unitPrice: mess.lunchRate, lineTotal: round2(avgDaily * 26 * mess.lunchRate) });
+      if (mess.breakfastRate > 0) lines.push({ description: `${mess.messName} — Monthly Breakfast Estimate (26 days)`, mealType: 'BREAKFAST', quantity: Math.round(avgDaily * 0.8) * 26, unitPrice: mess.breakfastRate, lineTotal: round2(Math.round(avgDaily * 0.8) * 26 * mess.breakfastRate) });
+    }
+    const subtotal = round2(lines.reduce((s, l) => s + l.lineTotal, 0));
+    const taxable = Math.max(0, subtotal - discountAmount);
+    const taxAmount = round2(taxable * (mess.taxPercent / 100));
+    const totalAmount = round2(taxable + taxAmount);
+    const due = dueDate ?? new Date(Date.now() + mess.paymentTermsDays * 86400000).toISOString().slice(0, 10);
+    const inv = addInvoice({
+      companyId: mess.companyId,
+      messId: mess.id,
+      billingSource: 'MESS_AUTO',
+      period: `${billingMonth} (${mess.messCode})`,
+      dueDate: due,
+      subtotal,
+      discountAmount,
+      taxPercent: mess.taxPercent,
+      taxAmount,
+      totalAmount,
+      lines,
+      notes: counts.length > 0 ? `Auto-billed from ${counts.length} approved meal count log(s).` : 'Projected monthly estimate (no approved counts recorded yet for selected month).',
+    });
+    return { ok: true, invoiceNumber: inv.invoiceNumber, totalAmount: inv.totalAmount };
+  };
+
+  const updateInventoryItem = (id: string, patch: Partial<ClientInventoryItem>) => {
+    setInventory((prev) => prev.map((i) => (i.id === id ? { ...i, ...patch } : i)));
+    addAudit('inventory-management', 'UPDATE', `Updated inventory SKU ${id}`);
+  };
+  const deleteInventoryItem = (id: string) => {
+    setInventory((prev) => prev.filter((i) => i.id !== id));
+    addAudit('inventory-management', 'DELETE', `Deleted inventory SKU ${id}`);
+  };
+  const rejectPR = (prId: string) => {
+    setPurchaseRequests((prev) => prev.map((p) => (p.id === prId ? { ...p, status: 'REJECTED' } : p)));
+    addAudit('purchase-management', 'REJECT', `Rejected purchase request ${prId}`);
+  };
+  const rejectMealCount = (id: string) => {
+    setMealCounts((prev) => prev.map((m) => (m.id === id ? { ...m, status: 'REJECTED' } : m)));
+    addAudit('meal-count-management', 'REJECT', `Rejected meal count ${id}`);
+  };
+  const deleteMealCount = (id: string) => {
+    setMealCounts((prev) => prev.filter((m) => m.id !== id));
+    addAudit('meal-count-management', 'DELETE', `Deleted meal count ${id}`);
+  };
+  const addProductionPlan = (input: Omit<ClientProductionPlan, 'id' | 'status'>) => {
+    setProductionPlans((prev) => [{ ...input, id: `pp-${Date.now()}`, status: 'PLANNED' }, ...prev]);
+    addAudit('kitchen-production', 'CREATE', `Added kitchen production plan (${input.totalServings} servings)`);
+  };
+  const deleteWastageLog = (id: string) => {
+    setWastageLogs((prev) => prev.filter((w) => w.id !== id));
+  };
+  const deleteExpense = (id: string) => {
+    setExpenses((prev) => prev.filter((e) => e.id !== id));
+    addAudit('expense-management', 'DELETE', `Deleted expense ${id}`);
+  };
+  const updateCompany = (id: string, patch: Partial<ClientCompany>) => {
+    setCompanies((prev) => prev.map((c) => (c.id === id ? { ...c, ...patch } : c)));
+    addAudit('company-management', 'UPDATE', `Updated company ${id}`);
+  };
+  const updateEquipmentItem = (id: string, patch: Partial<ClientEquipmentItem>) => {
+    setEquipmentItems((prev) => prev.map((e) => (e.id === id ? { ...e, ...patch } : e)));
+  };
+  const deleteEquipmentItem = (id: string) => {
+    setEquipmentItems((prev) => prev.filter((e) => e.id !== id));
+  };
+  const deleteEventSubEvent = (bookingId: string, subEventId: string) => {
+    setEventBookings((prev) =>
+      prev.map((b) =>
+        b.id === bookingId
+          ? recalcEventTotals({ ...b, subEvents: b.subEvents.filter((s) => s.id !== subEventId) })
+          : b,
+      ),
+    );
+  };
+  const voidInvoice = (id: string) => {
+    setInvoices((prev) => prev.map((i) => (i.id === id ? { ...i, status: 'VOID' } : i)));
+    addAudit('invoice-management', 'UPDATE', `Voided invoice ${id}`);
+  };
+  const addSupplier = (input: Omit<ClientSupplier, 'id'>) => {
+    setSuppliers((prev) => [{ ...input, id: `sup-${Date.now()}` }, ...prev]);
+    addAudit('supplier-management', 'CREATE', `Added supplier "${input.name}"`);
+  };
+  const deleteSupplier = (id: string) => {
+    setSuppliers((prev) => prev.filter((s) => s.id !== id));
+  };
+  const updateBusinessProfile = (profile: ClientBusinessProfile) => {
+    setBusinessProfile(profile);
+    addAudit('system-configuration', 'UPDATE', `Updated business profile (${profile.businessName}, GSTIN ${profile.gstin})`);
+    addNotification('SUCCESS', 'Business Profile Saved', 'Invoices, Receipts, Quotations, Gate Passes & Payslips now show your updated details.');
   };
 
   const resetDemoData = () => {
@@ -2110,6 +2474,12 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
     setEquipmentDispatches(SEED_EQUIPMENT_DISPATCHES);
     setAgencies(SEED_AGENCIES);
     setAgencyAllocations(SEED_AGENCY_ALLOCATIONS);
+    setMesses(SEED_MESSES);
+    setPayments(SEED_PAYMENTS);
+    setVendorPayments(SEED_VENDOR_PAYMENTS);
+    setSuppliers(SEED_SUPPLIERS);
+    setStockMovements(SEED_STOCK_MOVEMENTS);
+    setBusinessProfile(DEFAULT_BUSINESS_PROFILE);
     setExpenses(SEED_EXPENSES);
     setInvoices(SEED_INVOICES);
     setNotifications(SEED_NOTIFICATIONS);
@@ -2127,22 +2497,25 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
         purchaseRequests, mealCounts, productionPlans, wastageLogs, employees, crmLeads, crmActivities,
         crmProposals, onboardings, attendanceRecords, leaveRequests, shiftRosters,
         salaryAdvances, payrollRuns, eventBookings, equipmentItems, equipmentDispatches,
-        agencies, agencyAllocations, expenses, invoices,
+        agencies, agencyAllocations, messes, payments, vendorPayments, suppliers, stockMovements, businessProfile, expenses, invoices,
         notifications, rules, formFields, configVersions, workflows, uiLayout, auditLogs,
-        addAudit, addNotification, markAllNotificationsRead, addCompany, addFoodItem,
+        addAudit, addNotification, markAllNotificationsRead, addCompany, updateCompany, addFoodItem,
         toggleFoodAvailability, deleteFoodItem, addRecipe, updateRecipe, deleteRecipe, duplicateRecipe,
-        assignFoodToMenu, removeFoodFromMenu, publishCompanyMenus, addInventoryItem, adjustInventoryStock,
-        createPurchaseRequest, approvePR, receivePurchaseOrder, addMealCount, approveMealCount,
-        advanceProductionStatus, logWastage, addEmployee, updateEmployee, exitEmployee,
+        assignFoodToMenu, removeFoodFromMenu, publishCompanyMenus, addInventoryItem, updateInventoryItem, deleteInventoryItem, adjustInventoryStock,
+        createPurchaseRequest, approvePR, rejectPR, receivePurchaseOrder, addSupplier, deleteSupplier,
+        addMealCount, approveMealCount, rejectMealCount, deleteMealCount,
+        addProductionPlan, advanceProductionStatus, logWastage, deleteWastageLog, addEmployee, updateEmployee, exitEmployee,
         addCrmLead, updateCrmLeadStage, addCrmActivity, createCrmProposal, updateCrmProposalStatus,
         convertLeadToCompany, addOnboarding, updateOnboardingTask, activateOnboarding,
         markAttendance, bulkMarkAllPresent, assignShiftRoster, addLeaveRequest, decideLeaveRequest,
         addSalaryAdvance, decideSalaryAdvance, generatePayrollRun, adjustPayrollItem,
-        submitPayrollRun, approvePayrollRun, markPayrollRunPaid, addEventBooking, addSubEvent,
+        submitPayrollRun, approvePayrollRun, markPayrollRunPaid, addEventBooking, addSubEvent, deleteEventSubEvent,
         toggleSubEventDish, updateEventStatus, createEventShortagePR, generateEventInvoice,
-        addAgency, assignAgencyToEvent, addEquipmentItem, dispatchEquipment, returnEquipmentDispatch,
-        addExpense, approveExpense,
-        addInvoice, approveInvoice, recordPayment, toggleModule, addRule, addFormField,
+        addAgency, assignAgencyToEvent, addEquipmentItem, updateEquipmentItem, deleteEquipmentItem, dispatchEquipment, returnEquipmentDispatch,
+        addMess, updateMess, renewMessContract, addMessDocument, generateMessBill,
+        addExpense, approveExpense, deleteExpense,
+        addInvoice, approveInvoice, voidInvoice, recordPayment, updatePaymentClearance, recordVendorPayment, updateBusinessProfile,
+        toggleModule, addRule, addFormField,
         removeFormField, moveFormField, rollbackConfig, saveWorkflowVersion, rollbackWorkflow,
         updateWidgets, restoreDefaultLayout, resetDemoData,
       }}
